@@ -23,6 +23,8 @@ public class PageController {
   private final AccountService accounts;
   private final ContentService content;
   private final PhotoCredits photoCredits;
+  private final ReviewService reviews;
+  private static final Map<String, String> KINDS = Map.of("COMBO", "Combo", "TOUR", "Tour", "BUS", "Xe", "ROOM", "Phòng");
 
   @Value("${app.demo-payments}")
   boolean demoPayments;
@@ -30,13 +32,15 @@ public class PageController {
   String zaloUrl;
 
   public PageController(
-      CatalogService c, BookingService b, PasswordEncoder e, AccountService a, ContentService t, PhotoCredits pc) {
+      CatalogService c, BookingService b, PasswordEncoder e, AccountService a, ContentService t, PhotoCredits pc,
+      ReviewService r) {
     catalog = c;
     booking = b;
     encoder = e;
     accounts = a;
     content = t;
     photoCredits = pc;
+    reviews = r;
   }
 
   @ModelAttribute
@@ -57,11 +61,14 @@ public class PageController {
             "tay-nguyen", "Tây Nguyên",
             "dong-nam-bo", "Miền Đông Nam Bộ",
             "tay-nam-bo", "Miền Tây Nam Bộ"));
-    m.addAttribute("kinds", Map.of("COMBO", "Combo", "TOUR", "Tour", "BUS", "Xe", "ROOM", "Phòng"));
+    m.addAttribute("kinds", KINDS);
+    // Star ratings on every card come from one grouped query rather than one per card.
+    m.addAttribute("ratings", reviews.summaries());
   }
 
   @GetMapping("/")
   public String home(Model m) {
+    m.addAttribute("jsonLd", StructuredData.organization((String) m.getAttribute("siteUrl")));
     m.addAttribute("featured", fullRows(catalog.search("COMBO", null, null).stream().limit(6).toList()));
     m.addAttribute("featuredTours", fullRows(catalog.search("TOUR", null, null).stream().limit(6).toList()));
     m.addAttribute("homeDestinations", catalog.destinations().stream().limit(6).toList());
@@ -141,8 +148,16 @@ public class PageController {
   }
 
   @GetMapping("/offers/{id}")
-  public String offer(@PathVariable Long id, Model m, Principal p) {
+  public String offer(@PathVariable Long id, Model m, Principal p, jakarta.servlet.http.HttpServletRequest request) {
     var offer = catalog.offer(id);
+    // Staff also see hidden reviews, with a button to restore them.
+    var offerReviews = reviews.forOffer(id, request.isUserInRole("ADMIN"));
+    m.addAttribute("reviews", offerReviews);
+    m.addAttribute(
+        "jsonLd",
+        StructuredData.product(
+            offer, KINDS.get(offer.kind), (String) m.getAttribute("siteUrl"), (String) m.getAttribute("pageUrl"),
+            new Display().discounted(offer.price, offer.discountPercent), rating(m, id), offerReviews));
     m.addAttribute("offer", offer);
     m.addAttribute("destination", catalog.destination(offer.destination).orElse(null));
     m.addAttribute("itinerary", catalog.itinerary(id));
@@ -154,6 +169,11 @@ public class PageController {
     m.addAttribute("ogDescription", offer.subtitle);
     if (p != null) m.addAttribute("customer", booking.account(p.getName()));
     return "detail";
+  }
+
+  @SuppressWarnings("unchecked")
+  private static ReviewService.Summary rating(Model m, Long offerId) {
+    return ((Map<Long, ReviewService.Summary>) m.getAttribute("ratings")).get(offerId);
   }
 
   private static List<String> lines(String value) {
@@ -285,6 +305,7 @@ public class PageController {
     m.addAttribute("travelerTotal",adults+children+infants);
     m.addAttribute("history", booking.histories().findByBookingIdOrderByIdAsc(id));
     m.addAttribute("payments", booking.payments().findByBookingIdOrderByIdAsc(id));
+    m.addAttribute("reviewSlots", reviews.slots(id, p.getName()));
     return "booking";
   }
 

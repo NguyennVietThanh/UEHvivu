@@ -13,7 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import vn.uehvivu.service.Problem;
 
-@RestControllerAdvice(assignableTypes = {ApiController.class, OfferImageController.class, ChatController.class})
+@RestControllerAdvice(assignableTypes = {ApiController.class, OfferImageController.class, ChatController.class, ReviewController.class})
 public class ApiErrors {
   private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
   private static final Map<String, String> FIELD_LABELS =
@@ -29,7 +29,8 @@ public class ApiErrors {
           Map.entry("fullName", "Họ và tên"), Map.entry("travelers", "Danh sách hành khách"),
           Map.entry("capacity", "Sức chứa"), Map.entry("resourceId", "Tài nguyên"),
           Map.entry("question", "Câu hỏi"), Map.entry("answer", "Câu trả lời"),
-          Map.entry("body", "Nội dung"), Map.entry("summary", "Tóm tắt"));
+          Map.entry("body", "Nội dung"), Map.entry("summary", "Tóm tắt"),
+          Map.entry("rating", "Số sao"));
 
   @ExceptionHandler(Problem.class)
   ResponseEntity<?> problem(Problem e) {
