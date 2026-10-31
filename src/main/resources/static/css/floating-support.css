@@ -1,0 +1,12 @@
+.floating-support{position:fixed;right:24px;bottom:28px;bottom:calc(28px + env(safe-area-inset-bottom));z-index:90;display:flex;flex-direction:column;gap:10px}
+.floating-support-control{position:relative;display:grid;place-items:center;box-sizing:border-box;width:60px;height:60px;padding:0;border:0;border-radius:50%;background:#176c53;color:#fff;box-shadow:0 4px 13px #0e3f312e;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s,box-shadow .2s}
+.floating-support-control:hover{background:#0e523e;color:#fff;transform:translateY(-3px);box-shadow:0 7px 18px #0e3f3140}
+.floating-support-control[hidden]{display:none}
+.floating-support-control:focus-visible{outline:3px solid #85c9b2;outline-offset:4px}
+.floating-support-control svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.floating-support-label{position:absolute;right:72px;white-space:nowrap;padding:8px 12px;border-radius:9px;background:#123c32;color:#fff;font-size:13px;pointer-events:none;opacity:0;transition:opacity .2s}
+.floating-support-control:hover .floating-support-label,.floating-support-control:focus-visible .floating-support-label{opacity:1}
+.floating-support-zalo{font:700 14px system-ui;letter-spacing:-.5px}
+.floating-support-zalo-link{background:#0068ff}.floating-support-zalo-link:hover{background:#0050c8}
+@media(max-width:600px){.floating-support{right:14px;bottom:calc(88px + env(safe-area-inset-bottom));gap:8px}.floating-support-control{width:50px;height:50px}.floating-support-label{right:60px}}
+@media(prefers-reduced-motion:reduce){.floating-support-control,.floating-support-label{transition:none}}

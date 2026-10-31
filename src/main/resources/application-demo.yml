@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:./.data/uehvivu;MODE=MSSQLServer;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+  flyway:
+    locations: classpath:db/migration/h2
+app:
+  seed: true
+  admin-password: ${ADMIN_PASSWORD:DemoAdmin!2026}
+  demo-payments: true

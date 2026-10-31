@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD phone NVARCHAR(25) NULL;

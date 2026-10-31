@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Bắt đầu hành trình')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="auth-layout container">
+  <div class="auth-image"><img src="/images/phuquoc.jpg" alt="Bãi biển Phú Quốc"><div><span class="eyebrow light">MỘT TÀI KHOẢN, NHIỀU HÀNH TRÌNH</span><h1>Thế giới ngoài kia.<br>Đang chờ bạn.</h1></div></div>
+  <div class="auth-panel">
+    <span class="eyebrow">CHÀO MỪNG ĐẾN UEHVIVU</span><h2>Đi cùng chúng mình nhé.</h2>
+    <p>Tạo tài khoản để đặt và theo dõi hành trình của bạn.</p>
+    <p class="notice error" th:if="${param.error}">Email hoặc mật khẩu chưa đúng.</p>
+    <p class="notice success" th:if="${param.registered}">Tạo tài khoản thành công. Hãy đăng nhập nhé.</p>
+    <p class="notice error" th:if="${error}" th:text="${error}"></p>
+    <form th:action="@{/register}" method="post">
+      <input type="hidden" name="next" th:if="${next}" th:value="${next}">
+      <label>Họ và tên<input name="fullName" required maxlength="100" autocomplete="name" placeholder="Tên của bạn"></label>
+      <label>Email<input type="email" name="email" required maxlength="160" autocomplete="email" placeholder="ban@example.com"></label>
+      <label>Mật khẩu<input type="password" name="password" required minlength="10" maxlength="72" autocomplete="new-password" placeholder="Ít nhất 10 ký tự"></label>
+      <label>Nhập lại mật khẩu<input type="password" name="confirmPassword" required minlength="10" maxlength="72" autocomplete="new-password" data-match="password" placeholder="Nhập lại mật khẩu"></label>
+      <button class="btn full">Tạo tài khoản <svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/images/icons.svg#arrow"></use></svg></button>
+    </form>
+    <p class="fine-print">Đã có tài khoản? <a th:href="${next == null} ? @{/login} : @{/login(next=${next})}">Đăng nhập</a></p>
+  </div>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body>
+</html>

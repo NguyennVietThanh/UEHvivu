@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:sqlserver://${IT_SQLSERVER:localhost:1433};databaseName=UEHvivu_test;integratedSecurity=true;encrypt=true;trustServerCertificate=true
+  flyway:
+    locations: classpath:db/migration/sqlserver
+    clean-disabled: false
+app:
+  seed: true
+  admin-password: TestAdmin!2026
+  demo-payments: true

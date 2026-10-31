@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:ueh-test;MODE=MSSQLServer;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=10000
+    username: sa
+    password: ""
+  flyway:
+    locations: classpath:db/migration/h2
+app:
+  seed: true
+  admin-password: TestAdmin!2026
+  demo-payments: true
