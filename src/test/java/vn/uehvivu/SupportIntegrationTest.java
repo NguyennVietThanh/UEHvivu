@@ -38,7 +38,14 @@ class SupportIntegrationTest {
   mvc.perform(multipart(url).file(file).with(user("customer@example.com")).with(csrf())).andExpect(status().isForbidden());
   mvc.perform(multipart(url).file(new org.springframework.mock.web.MockMultipartFile("file","bad.png","image/png","not an image".getBytes())).with(user("admin@example.com").roles("ADMIN")).with(csrf())).andExpect(status().isBadRequest());
   mvc.perform(multipart(url).file(file).with(user("admin@example.com").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
-  mvc.perform(get("/service-images/"+id)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+  String etag=mvc.perform(get("/service-images/"+id)).andExpect(status().isOk()).andExpect(content().contentType("image/png")).andExpect(header().string("Cache-Control","no-cache")).andReturn().getResponse().getHeader("ETag");
+  mvc.perform(get("/service-images/"+id).header("If-None-Match",etag)).andExpect(status().isNotModified());
+  var jpeg=new java.io.ByteArrayOutputStream();
+  javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2600,1300,java.awt.image.BufferedImage.TYPE_INT_RGB),"jpg",jpeg);
+  mvc.perform(multipart(url).file(new org.springframework.mock.web.MockMultipartFile("file","photo.jpg","image/jpeg",jpeg.toByteArray())).with(user("admin@example.com").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
+  byte[] stored=mvc.perform(get("/service-images/"+id).header("If-None-Match",etag)).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg")).andReturn().getResponse().getContentAsByteArray();
+  org.junit.jupiter.api.Assertions.assertEquals(2000,javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored)).getWidth());
+  mvc.perform(multipart(url).file(file).with(user("admin@example.com").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
   for(int position=2;position<=5;position++)mvc.perform(multipart("/api/v1/admin/offers/"+id+"/images/"+position).file(file).with(user("admin@example.com").roles("ADMIN")).with(csrf())).andExpect(status().isOk());
   mvc.perform(get("/api/v1/offers/"+id+"/images")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5));
   mvc.perform(get("/service-images/"+id+"/5")).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
@@ -54,6 +61,7 @@ class SupportIntegrationTest {
   mvc.perform(post("/admin/support/"+id+"/reply").with(user(email)).with(csrf()).param("reply","Không được phép")).andExpect(status().isForbidden());
   mvc.perform(post("/admin/support/"+id+"/reply").with(user("admin@example.com").roles("ADMIN")).with(csrf()).param("reply","Đã tiếp nhận lịch đi")).andExpect(status().is3xxRedirection());
   mvc.perform(get("/account/support").with(user(email))).andExpect(content().string(containsString("Đã tiếp nhận lịch đi")));
+  mvc.perform(post("/admin/support/999999999/reply").with(user("admin@example.com").roles("ADMIN")).with(csrf()).param("reply","Không có yêu cầu")).andExpect(status().isNotFound()).andExpect(content().string(containsString("Không tìm thấy yêu cầu")));
  }
  @Test void rejectsMissingCsrf() throws Exception {
   mvc.perform(post("/account/support").with(user("someone@example.com")).param("subject","Test").param("message","Test")).andExpect(status().isForbidden());

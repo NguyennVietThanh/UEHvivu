@@ -250,9 +250,15 @@ public class CatalogService {
     return prices;
   }
 
+  // One read-only transaction per quote: repeated id lookups (stocks, resources, offer) come from the
+  // persistence context instead of new queries. Inside a booking transaction this simply joins it.
+  @Transactional(readOnly = true)
   public Quote quote(Selection s) {
     Offer o = offer(s.offerId());
-    var needs = needs(o, s);
+    return quote(o, s, needs(o, s));
+  }
+
+  private Quote quote(Offer o, Selection s, List<Need> needs) {
     int stay = nights(o, s.date(), s.endDate());
     var details = new ArrayList<String>();
     // Tour, bus and the tour + bus base of a combo are priced per guest: children and infants pay
@@ -475,14 +481,15 @@ public class CatalogService {
     return stocks.save(s);
   }
 
+  @Transactional(readOnly = true)
   public CartQuote cartQuote(CartQuoteInput input) {
     var quotes = new ArrayList<Quote>();
     var quantities = new TreeMap<Long, Integer>();
     for (var s : input.items()) {
-      var q = quote(s);
-      quotes.add(q);
-      for (var n : needs(offer(s.offerId()), s))
-        quantities.merge(n.stockId(), n.quantity(), Integer::sum);
+      Offer o = offer(s.offerId());
+      var needs = needs(o, s);
+      quotes.add(quote(o, s, needs));
+      for (var n : needs) quantities.merge(n.stockId(), n.quantity(), Integer::sum);
     }
     boolean available =
         quantities.entrySet().stream()

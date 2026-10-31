@@ -50,7 +50,7 @@ public class OfferImageController {
     reader.setInput(input);
     int w=reader.getWidth(0),h=reader.getHeight(0);
     if(w<1||h<1||w>6000||h>6000||(long)w*h>16000000)throw new Problem(400,"Ảnh tối đa 6.000 pixel mỗi chiều và 16 triệu pixel.");
-    var image=reader.read(0);var out=new ByteArrayOutputStream();ImageIO.write(image,"png",out);normalized=out.toByteArray();
+    normalized=normalize(reader.read(0),format.equalsIgnoreCase("JPEG"));
     if(normalized.length>20*1024*1024)throw new Problem(400,"Ảnh quá lớn sau xử lý. Vui lòng chọn ảnh nhỏ hơn.");
    } finally {reader.dispose();}
   } catch(javax.imageio.IIOException e){throw new Problem(400,"Ảnh bị hỏng hoặc không đọc được.");}
@@ -63,11 +63,36 @@ public class OfferImageController {
   if(db.update("UPDATE offer_images SET image_data=? WHERE offer_id=?",normalized,id)==0)db.update("INSERT INTO offer_images(offer_id,image_data) VALUES(?,?)",id,normalized);
   return Map.of("url","/service-images/"+id);
  }
+ private static final int MAX_WIDTH=2000;
+ /** Re-encodes an upload (drops metadata) at most 2000px wide; photos stay JPEG instead of growing into multi-MB PNGs. */
+ static byte[] normalize(java.awt.image.BufferedImage image,boolean jpeg) throws IOException {
+  int type=!jpeg&&image.getColorModel().hasAlpha()?java.awt.image.BufferedImage.TYPE_INT_ARGB:java.awt.image.BufferedImage.TYPE_INT_RGB;
+  // Halve in steps before the final size: one big bicubic jump from 6000px would alias fine detail.
+  do {
+   int w=Math.max(Math.min(MAX_WIDTH,image.getWidth()),image.getWidth()/2),h=Math.max(1,(int)Math.round(image.getHeight()*(double)w/image.getWidth()));
+   var next=new java.awt.image.BufferedImage(w,h,type);var g=next.createGraphics();
+   g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+   g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING,java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+   if(jpeg){g.setColor(java.awt.Color.WHITE);g.fillRect(0,0,w,h);}
+   g.drawImage(image,0,0,w,h,null);g.dispose();image=next;
+  } while(image.getWidth()>MAX_WIDTH);
+  var out=new ByteArrayOutputStream();
+  if(!jpeg){ImageIO.write(image,"png",out);return out.toByteArray();}
+  var writer=ImageIO.getImageWritersByFormatName("jpeg").next();
+  var param=writer.getDefaultWriteParam();param.setCompressionMode(javax.imageio.ImageWriteParam.MODE_EXPLICIT);param.setCompressionQuality(0.86f);
+  try(var ios=ImageIO.createImageOutputStream(out)){writer.setOutput(ios);writer.write(null,new javax.imageio.IIOImage(image,null,null),param);}finally{writer.dispose();}
+  return out.toByteArray();
+ }
+ /** Same URL after a re-upload, so browsers revalidate (no-cache) and get a body-less 304 while the ETag still matches. */
+ private static ResponseEntity<byte[]> stored(byte[] data){
+  boolean jpeg=data.length>2&&(data[0]&0xFF)==0xFF&&(data[1]&0xFF)==0xD8;
+  return ResponseEntity.ok().contentType(jpeg?MediaType.IMAGE_JPEG:MediaType.IMAGE_PNG).cacheControl(CacheControl.noCache()).eTag(org.springframework.util.DigestUtils.md5DigestAsHex(data)).header("X-Content-Type-Options","nosniff").body(data);
+ }
  @GetMapping("/service-images/{id}")
  public ResponseEntity<byte[]> image(@PathVariable Long id){
   var rows=db.query("SELECT image_data FROM offer_images WHERE offer_id=?",(rs,n)->rs.getBytes(1),id);
   if(rows.isEmpty())throw new Problem(404,"Không tìm thấy ảnh.");
-  return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noCache()).header("X-Content-Type-Options","nosniff").body(rows.getFirst());
+  return stored(rows.getFirst());
  }
  @GetMapping("/api/v1/offers/{id}/images")
  public java.util.List<Map<String,Object>> gallery(@PathVariable Long id){
@@ -92,6 +117,6 @@ public class OfferImageController {
   if(position==1)return image(id);
   var rows=db.query("SELECT image_data FROM offer_gallery WHERE offer_id=? AND position=?",(rs,n)->rs.getBytes(1),id,position);
   if(rows.isEmpty())throw new Problem(404,"Không tìm thấy ảnh.");
-  return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).cacheControl(CacheControl.noCache()).header("X-Content-Type-Options","nosniff").body(rows.getFirst());
+  return stored(rows.getFirst());
  }
 }

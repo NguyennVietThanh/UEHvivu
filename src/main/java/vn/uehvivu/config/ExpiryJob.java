@@ -21,7 +21,7 @@ public class ExpiryJob {
       try {
         service.expire(b.id);
       } catch (Exception e) {
-        log.warn("Could not expire booking {}", b.id);
+        log.warn("Could not expire booking {}", b.id, e);
       }
     }
   }

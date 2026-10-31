@@ -12,7 +12,8 @@ spring:
     hibernate:
       ddl-auto: validate
   thymeleaf:
-    cache: false
+    # Templates ship inside the jar, so cache them; set THYMELEAF_CACHE=false only while editing templates live.
+    cache: ${THYMELEAF_CACHE:true}
 server:
   address: ${APP_BIND:127.0.0.1}
   port: ${PORT:8080}
