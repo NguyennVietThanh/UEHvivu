@@ -15,9 +15,9 @@ public class OfferImageController {
  private final JdbcTemplate db;
  private final PhotoCredits credits;
  public OfferImageController(JdbcTemplate db,PhotoCredits credits){this.db=db;this.credits=credits;}
- private static Map<String,Object> stockPhoto(Map<String,Object> photo,int position,Object url){
+ private static Map<String,Object> stockPhoto(Map<String,Object> photo,int position,Object url,Object thumb){
   var entry=new java.util.HashMap<String,Object>(photo);
-  entry.put("position",position);entry.put("url",url);
+  entry.put("position",position);entry.put("url",url);entry.put("thumb",thumb);
   entry.put("caption","Ảnh tham khảo điểm đến — "+photo.get("title")+". Không phải ảnh xác nhận xe, phòng hoặc tiện ích đi kèm.");
   return entry;
  }
@@ -98,17 +98,17 @@ public class OfferImageController {
  public java.util.List<Map<String,Object>> gallery(@PathVariable Long id){
   var result=new java.util.ArrayList<Map<String,Object>>();
   var imageKey=new String[1];
-  db.query("SELECT kind,image_key FROM offers WHERE id=?",rs->{imageKey[0]=rs.getString(2);result.add(Map.of("position",1,"url",new Display().offerImage(rs.getString(1),imageKey[0])));},id);
+  db.query("SELECT kind,image_key FROM offers WHERE id=?",rs->{imageKey[0]=rs.getString(2);result.add(Map.of("position",1,"url",new Display().offerImage(rs.getString(1),imageKey[0]),"thumb",new Display().offerThumb(rs.getString(1),imageKey[0])));},id);
   if(result.isEmpty())throw new Problem(404,"Không tìm thấy dịch vụ.");
-  db.query("SELECT position FROM offer_gallery WHERE offer_id=? ORDER BY position",rs->{int p=rs.getInt(1);result.add(Map.of("position",p,"url","/service-images/"+id+"/"+p));},id);
+  db.query("SELECT position FROM offer_gallery WHERE offer_id=? ORDER BY position",rs->{int p=rs.getInt(1);result.add(Map.of("position",p,"url","/service-images/"+id+"/"+p,"thumb","/service-images/"+id+"/"+p));},id);
   // An uploaded collection is authoritative: never mix it with stock destination photos.
   if(result.size()==1 && !result.getFirst().get("url").toString().startsWith("/service-images/")) {
    String destination=db.queryForObject("SELECT destination FROM offers WHERE id=?",String.class,id);
    // The stock cover is a resized copy of one licensed photo: credit it, and do not show that photo twice.
    Object coverUrl=result.getFirst().get("url");
    String source=coverUrl.equals("/images/"+imageKey[0]+".jpg")?PhotoCredits.COVER_SOURCES.get(imageKey[0]):null;
-   if(source!=null)credits.byUrl(source).ifPresent(photo->result.set(0,stockPhoto(photo,1,coverUrl)));
-   credits.all().stream().filter(photo->destination.equals(photo.get("destination"))&&!photo.get("url").equals(source)).limit(4).forEach(photo->result.add(stockPhoto(photo,((Number)photo.get("position")).intValue(),photo.get("url"))));
+   if(source!=null)credits.byUrl(source).ifPresent(photo->result.set(0,stockPhoto(photo,1,coverUrl,result.getFirst().get("thumb"))));
+   credits.all().stream().filter(photo->destination.equals(photo.get("destination"))&&!photo.get("url").equals(source)).limit(4).forEach(photo->result.add(stockPhoto(photo,((Number)photo.get("position")).intValue(),photo.get("url"),photo.get("url").toString().replace("/images/destinations/","/images/destinations/thumbs/"))));
   }
   return result;
  }

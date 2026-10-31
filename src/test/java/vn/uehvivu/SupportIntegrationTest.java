@@ -18,7 +18,7 @@ class SupportIntegrationTest {
  @Test void destinationGalleryAndUploadedCollectionStaySeparate() throws Exception {
   Long id=db.queryForObject("SELECT MAX(id) FROM offers WHERE destination='hagiang'",Long.class);
   // The stock cover is resized from hagiang-4: it carries that photo's credit and the photo is not listed twice.
-  mvc.perform(get("/api/v1/offers/"+id+"/images")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[0].url").value("/images/hagiang.jpg")).andExpect(jsonPath("$[0].source").exists()).andExpect(jsonPath("$[?(@.url=='/images/destinations/hagiang-4.jpg')]").isEmpty()).andExpect(jsonPath("$[1].url").value("/images/destinations/hagiang-2.jpg")).andExpect(jsonPath("$[1].source").exists());
+  mvc.perform(get("/api/v1/offers/"+id+"/images")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[0].url").value("/images/hagiang.jpg")).andExpect(jsonPath("$[0].source").exists()).andExpect(jsonPath("$[?(@.url=='/images/destinations/hagiang-4.jpg')]").isEmpty()).andExpect(jsonPath("$[0].thumb").value("/images/thumbs/hagiang.jpg")).andExpect(jsonPath("$[1].url").value("/images/destinations/hagiang-2.jpg")).andExpect(jsonPath("$[1].thumb").value("/images/destinations/thumbs/hagiang-2.jpg")).andExpect(jsonPath("$[1].source").exists());
   var bytes=new java.io.ByteArrayOutputStream();
   javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(20,20,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);
   var file=new org.springframework.mock.web.MockMultipartFile("files","photo.png","image/png",bytes.toByteArray());
