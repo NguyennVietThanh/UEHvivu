@@ -1,7 +1,8 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(n);
-const key=()=>crypto.randomUUID();
+// randomUUID exists only in secure contexts (https or localhost); a phone opening the site by LAN IP over http still needs request keys.
+const key=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
 // Traveler name fields for a group {ADULT:n,CHILD:n,INFANT:n}; typed names survive count changes.
 const AGE_GROUPS=[['ADULT','Người lớn',''],['CHILD','Trẻ em',' · 2–11 tuổi'],['INFANT','Em bé',' · dưới 2 tuổi']];
 function renderTravelers(box,counts){

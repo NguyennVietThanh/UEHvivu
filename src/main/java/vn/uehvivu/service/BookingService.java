@@ -237,7 +237,7 @@ public class BookingService {
     b.createdAt = now();
     b.expiresAt = b.createdAt.plusMinutes(holdMinutes);
     b.policySnapshot =
-        "Giữ chỗ 15 phút. Đơn chờ thanh toán được hủy trước ngày sử dụng dịch vụ đầu tiên. "
+        "Giữ chỗ " + holdMinutes + " phút. Đơn chờ thanh toán được hủy trước ngày sử dụng dịch vụ đầu tiên. "
             + "Đơn đã xác nhận có thể gửi yêu cầu hủy trước ngày khởi hành; số tiền hoàn và thời "
             + "gian xử lý phụ thuộc điều kiện dịch vụ và kết quả đối soát.";
     b.priceSnapshot =

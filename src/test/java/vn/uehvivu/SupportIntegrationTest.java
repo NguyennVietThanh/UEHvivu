@@ -69,6 +69,7 @@ class SupportIntegrationTest {
  @Test void storefrontHasHeadlinePreviewTagsWorkingSearchAndPhotoCredits() throws Exception {
   mvc.perform(get("/")).andExpect(status().isOk())
    .andExpect(content().string(containsString("<h1>Tour &amp; combo du lịch khắp Việt Nam</h1>")))
+   .andExpect(content().string(containsString("Giữ chỗ 15 phút · Hỗ trợ qua Zalo")))
    .andExpect(content().string(containsString("property=\"og:image\" content=\"http://localhost/images/destinations/halong-4.jpg\"")))
    .andExpect(content().string(containsString("/images/thumbs/")))
    .andExpect(content().string(not(containsString("danang-hoian"))));
