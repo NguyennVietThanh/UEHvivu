@@ -25,4 +25,8 @@ public class Account {
   /** Optional; pre-fills the contact phone when booking. */
   @Column(length = 25)
   public String phone;
+
+  /** Set by staff; a locked account cannot sign in. */
+  @Column(nullable = false)
+  public boolean locked;
 }

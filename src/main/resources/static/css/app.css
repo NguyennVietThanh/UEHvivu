@@ -572,9 +572,19 @@ main.container.section:not(#cart-page):not(#order-page):not(.service-detail-page
 .admin-actions .btn{margin-top:10px}.admin-actions .text-link{display:inline-block;margin-top:14px}
 .note-list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:10px}.note-list li{padding:10px 12px;border-radius:10px;background:#f6faf7}.note-list p{margin:0 0 4px;white-space:pre-line}.note-list small{color:#5f6d64;font-size:12px}
 #note-form textarea{width:100%}#note-form .btn{margin-top:8px}
-@media(max-width:1100px){.admin-order-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.admin-order-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:540px){.admin-order-head{flex-direction:column}.admin-order-status{justify-content:flex-start}}
 .segmented{display:inline-flex;padding:4px;border:1px solid var(--line);border-radius:999px;background:#f6faf7}.segmented a{padding:8px 16px;border-radius:999px;color:#52675c;font-weight:600;text-decoration:none}.segmented a.active{background:#176c53;color:#fff}
 .review-table tr.is-hidden td{opacity:.55}.review-table .review-body{max-width:380px;white-space:pre-line}.review-table .stars{font-size:13px}
 .support-item.is-open{border-left:4px solid #c2410c}.support-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-bottom:8px}.support-head h2{margin:0;font-size:18px;flex:1 1 240px}.support-message{white-space:pre-wrap;overflow-wrap:anywhere}.support-item textarea{width:100%}
 .admin-items td:nth-child(2),.admin-items td:last-child{white-space:nowrap}
+/* Staff customer list and customer page. */
+.customer-search{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}.customer-search label{flex:1;margin:0}
+.customer-table td small{display:block;margin-top:2px;color:#5f6d64;font-size:12px;overflow-wrap:anywhere}.customer-table td:nth-child(4){white-space:nowrap}
+.customer-kpis{margin-bottom:20px}.customer-grid{grid-template-columns:minmax(0,1fr) 320px}
+@media(max-width:1100px){.customer-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:540px){.customer-search{flex-direction:column;align-items:stretch}}
+.customer-grid .admin-items td:nth-child(3){white-space:nowrap}
+@media(max-width:800px){.customer-table thead{display:none}.customer-table tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}.customer-table td{padding:0;border:0}.customer-table td:first-child{grid-column:1/-1;grid-row:1;padding-right:104px}.customer-table td:first-child small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.customer-table td:last-child{grid-column:2;grid-row:1;text-align:right}.customer-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;color:#5f6d64;font-size:12px}.customer-table td.empty-cell{grid-column:1/-1;text-align:center}}
+/* On narrow screens the table scrolls sideways instead of squeezing the service name to one word per line. */
+.admin-items td:first-child{min-width:200px}

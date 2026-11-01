@@ -14,6 +14,10 @@ spring:
   thymeleaf:
     # Templates ship inside the jar, so cache them; set THYMELEAF_CACHE=false only while editing templates live.
     cache: ${THYMELEAF_CACHE:true}
+# SecurityConfig registers its own login provider on purpose (it checks a lock only after the password matched).
+logging:
+  level:
+    org.springframework.security.config.annotation.authentication.configuration.InitializeUserDetailsBeanManagerConfigurer: ERROR
 server:
   address: ${APP_BIND:127.0.0.1}
   port: ${PORT:8080}

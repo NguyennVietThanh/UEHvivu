@@ -204,6 +204,8 @@ if(orderFilter){
  function cell(row,...lines){const td=document.createElement('td');for(const [tag,text,cls] of lines){if(!text)continue;const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;td.append(e);}row.append(td);return td;}
  async function loadOrders(){
   const id=++loadId,p=query();history.replaceState(null,'',p.size?'?'+p:location.pathname);
+  // The CSV export takes the same filters, without the page.
+  const exportLink=$('#order-export');if(exportLink){const e=new URLSearchParams(p);e.delete('page');exportLink.href='/admin/exports/bookings.csv'+(e.size?'?'+e:'');}
   summary.textContent='Đang tải đơn hàng…';body.setAttribute('aria-busy','true');
   try{
    const data=await api('/admin/bookings?'+p+'&size=15');if(id!==loadId)return;
@@ -296,6 +298,8 @@ function writeCart(items){localStorage.setItem('uehvivu-cart',JSON.stringify(ite
 writeCart(readCart());
 // Staff "chat" entries (sidebar, dashboard) open the floating chat inbox that chat.js builds.
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-chat]'))$('.floating-support-chat')?.click();});
+// Staff lock or unlock a customer account from the customer page.
+$('[data-customer-lock]')?.addEventListener('click',async e=>{const b=e.currentTarget,locked=b.dataset.customerLock==='true';if(!await window.UIFeedback.confirm(locked?'Khóa tài khoản này? Khách sẽ bị đăng xuất và không đăng nhập được cho tới khi mở khóa.':'Mở khóa tài khoản này để khách đăng nhập lại?'))return;b.disabled=true;try{await api('/admin/customers/'+$('#customer-page').dataset.customerId,'PATCH',{locked});location.reload();}catch(err){message($('#customer-message'),err.message,true);b.disabled=false;}});
 // Sticky top bars get a shadow once the page has scrolled under them.
 $$('.header,.admin-topbar').forEach(bar=>{const update=()=>bar.classList.toggle('is-scrolled',window.scrollY>4);window.addEventListener('scroll',update,{passive:true});update();});
 if($('#cart-page')){

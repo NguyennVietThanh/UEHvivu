@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head(${detail.customer().fullName()})}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
+<main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('customers')}"></nav>
+<div class="admin-content" th:with="c=${detail.customer()}">
+ <div class="breadcrumb"><a href="/admin/customers">Khách hàng</a><span>/</span><span th:text="${c.fullName()}"></span></div>
+ <div class="admin-order-head"><div><h1 class="page-title" th:text="${c.fullName()}">Tên khách</h1><p class="subtitle"><a th:href="'mailto:' + ${c.email()}" th:text="${c.email()}"></a><th:block th:if="${c.phone() != null}"> · <a th:href="'tel:' + ${c.phone()}" th:text="${c.phone()}"></a></th:block></p></div><div class="admin-order-status"><span class="status" th:classappend="${c.locked()} ? 'CANCELLED' : 'CONFIRMED'" th:text="${c.locked()} ? 'Đã khóa' : 'Hoạt động'"></span></div></div>
+ <div class="dash-kpis customer-kpis"><div class="dash-kpi"><small>Số đơn</small><strong th:text="${c.orders()}">0</strong><span>Không tính đơn mẫu</span></div><div class="dash-kpi"><small>Đã chi</small><strong th:text="${@display.money(c.spent())}">0 ₫</strong><span>Đơn đã xác nhận hoặc hoàn thành</span></div><div class="dash-kpi"><small>Đánh giá</small><strong th:text="${detail.reviews()}">0</strong><span>Đã viết</span></div><div class="dash-kpi"><small>Yêu cầu hỗ trợ</small><strong th:text="${detail.supportRequests()}">0</strong><span>Đã gửi</span></div></div>
+ <div class="admin-order-grid customer-grid">
+  <section class="panel"><h2>Đơn hàng của khách</h2><p class="muted" th:if="${detail.orders().empty}">Khách chưa có đơn nào.</p><div class="table-wrap" th:unless="${detail.orders().empty}"><table class="admin-items"><thead><tr><th>Mã đơn / dịch vụ</th><th>Ngày đi</th><th>Giá trị</th><th>Trạng thái</th></tr></thead><tbody><tr th:each="o:${detail.orders()}"><td><a th:href="@{/admin/bookings/{id}(id=${o.id()})}" th:text="${o.reference()}">UV</a><small th:text="${o.title()}"></small></td><td th:text="${@display.date(o.startDate())}"></td><td th:text="${@display.money(o.total())}"></td><td><span class="status" th:classappend="${o.status()}" th:text="${@display.status(o.status())}"></span><small th:text="${@display.status(o.paymentStatus())}"></small></td></tr></tbody></table></div></section>
+  <aside><section class="panel admin-actions" id="customer-page" th:data-customer-id="${c.id()}"><h2>Tài khoản</h2>
+   <p class="fine-print" th:unless="${c.locked()}">Khóa khi khách vi phạm hoặc có dấu hiệu gian lận. Khách sẽ bị đăng xuất và không đăng nhập lại được cho tới khi mở khóa. Đơn đã đặt vẫn giữ nguyên.</p>
+   <p class="fine-print" th:if="${c.locked()}">Tài khoản đang bị khóa: khách không đăng nhập được. Mở khóa để khách dùng lại bình thường.</p>
+   <button type="button" class="btn full" th:classappend="${c.locked()} ? '' : 'danger'" th:attr="data-customer-lock=${!c.locked()}" th:text="${c.locked()} ? 'Mở khóa tài khoản' : 'Khóa tài khoản'">Khóa tài khoản</button>
+   <a class="text-link" th:href="@{/admin(q=${c.email()},samples=true)}">Xem trong danh sách đơn →</a>
+   <p id="customer-message" class="form-message" role="status"></p></section></aside>
+ </div>
+</div></div></main></body></html>

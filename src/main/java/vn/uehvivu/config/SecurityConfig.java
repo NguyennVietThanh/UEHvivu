@@ -67,8 +67,30 @@ public class SecurityConfig {
     return email ->
         accounts
             .findByEmail(email.toLowerCase().trim())
-            .map(a -> User.withUsername(a.email).password(a.password).roles(a.role).build())
+            .map(a -> User.withUsername(a.email).password(a.password).roles(a.role).accountLocked(a.locked).build())
             .orElseThrow(() -> new UsernameNotFoundException("Tài khoản không tồn tại"));
+  }
+
+  /** Checks the lock only after the password matched, so a wrong password never reveals that an account is locked. */
+  @Bean
+  org.springframework.security.authentication.dao.DaoAuthenticationProvider authenticationProvider(
+      UserDetailsService users, PasswordEncoder encoder) {
+    var provider = new org.springframework.security.authentication.dao.DaoAuthenticationProvider(users);
+    provider.setPasswordEncoder(encoder);
+    provider.setPreAuthenticationChecks(user -> {});
+    provider.setPostAuthenticationChecks(new org.springframework.security.authentication.AccountStatusUserDetailsChecker());
+    return provider;
+  }
+
+  /** Tracks signed-in sessions so locking an account can end them at once. */
+  @Bean
+  org.springframework.security.core.session.SessionRegistry sessionRegistry() {
+    return new org.springframework.security.core.session.SessionRegistryImpl();
+  }
+
+  @Bean
+  org.springframework.security.web.session.HttpSessionEventPublisher httpSessionEventPublisher() {
+    return new org.springframework.security.web.session.HttpSessionEventPublisher();
   }
 
   /** Refuses login attempts from an address that is currently throttled. */
@@ -90,7 +112,9 @@ public class SecurityConfig {
   }
 
   @Bean
-  SecurityFilterChain filter(HttpSecurity http, LoginThrottle throttle) throws Exception {
+  SecurityFilterChain filter(
+      HttpSecurity http, LoginThrottle throttle, org.springframework.security.core.session.SessionRegistry sessions)
+      throws Exception {
     http.authorizeHttpRequests(
             a ->
                 a.requestMatchers("/admin/**", "/api/v1/admin/**")
@@ -108,12 +132,15 @@ public class SecurityConfig {
                     .failureHandler(
                         (req, res, ex) -> {
                           throttle.failed(req);
+                          boolean locked = ex instanceof org.springframework.security.authentication.LockedException;
                           res.sendRedirect(
                               withNext(
-                                  req.getContextPath() + "/login?error",
+                                  req.getContextPath() + (locked ? "/login?disabled" : "/login?error"),
                                   req.getParameter("next")));
                         })
                     .permitAll())
+        // Unlimited sessions per user, but registered so staff can expire a locked customer's sessions.
+        .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions).expiredUrl("/login?disabled"))
         .logout(l -> l.logoutSuccessUrl("/"))
         .exceptionHandling(
             e ->
