@@ -18,7 +18,9 @@ document.querySelectorAll('[data-review-id]').forEach(button=>button.addEventLis
  const hidden=button.dataset.hidden!=='true';button.disabled=true;
  try{
   await api('/admin/reviews/'+button.dataset.reviewId,'PATCH',{hidden});
-  button.dataset.hidden=String(hidden);button.textContent=hidden?'Hiện lại đánh giá':'Ẩn đánh giá';button.closest('li').classList.toggle('is-hidden',hidden);
+  // Service pages list reviews as <li>; the staff review table uses <tr> with shorter labels.
+  const row=button.closest('li,tr'),short=row.tagName==='TR';
+  button.dataset.hidden=String(hidden);button.textContent=hidden?(short?'Hiện lại':'Hiện lại đánh giá'):(short?'Ẩn':'Ẩn đánh giá');row.classList.toggle('is-hidden',hidden);
   message(null,hidden?'Đã ẩn đánh giá khỏi khách xem.':'Đã hiện lại đánh giá.');
  }catch(err){message(null,err.message,true);}
  finally{button.disabled=false;}

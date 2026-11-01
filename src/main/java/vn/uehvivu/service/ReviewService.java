@@ -83,6 +83,29 @@ public class ReviewService {
         offerId);
   }
 
+  /** A review with the service it belongs to, for the staff review list. */
+  public record StaffReview(long offerId, String offerTitle, ReviewView review) {}
+
+  /** The latest 100 reviews of every service, or only the hidden ones. */
+  public List<StaffReview> latest(boolean hiddenOnly) {
+    return db.query(
+        "SELECT TOP 100 r.id, r.author_name, r.rating, r.body, r.created_at, r.hidden, r.offer_id, o.title"
+            + " FROM reviews r JOIN offers o ON o.id=r.offer_id"
+            + (hiddenOnly ? " WHERE r.hidden=1" : "")
+            + " ORDER BY r.id DESC",
+        (rs, n) ->
+            new StaffReview(
+                rs.getLong(7),
+                rs.getString(8),
+                new ReviewView(
+                    rs.getLong(1),
+                    rs.getString(2),
+                    rs.getInt(3),
+                    rs.getString(4),
+                    rs.getTimestamp(5).toLocalDateTime().atOffset(ZoneOffset.UTC).atZoneSameInstant(VN).toLocalDate(),
+                    rs.getBoolean(6))));
+  }
+
   /** The services of a customer's booking, in booking order, with their review state. */
   public List<Slot> slots(long bookingId, String email) {
     LocalDate today = LocalDate.now(VN);

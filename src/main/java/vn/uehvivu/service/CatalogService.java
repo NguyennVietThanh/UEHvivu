@@ -159,8 +159,10 @@ public class CatalogService {
   }
 
   /** Every offer, including those no longer on sale, for the admin catalog. */
-  public Page<Offer> offerPage(int page, int size) {
-    return Pages.clamped(page, p -> offers.findAll(PageRequest.of(p, size, Sort.by("id"))));
+  /** Staff catalog page; kind and text may be null or blank for "any". */
+  public Page<Offer> offerPage(String kind, String text, int page, int size) {
+    String k = kind == null ? "" : kind, t = text == null ? "" : text.trim().toLowerCase();
+    return Pages.clamped(page, p -> offers.staffSearch(k, t, PageRequest.of(p, size, Sort.by("id"))));
   }
 
   public Page<Resource> resourcePage(int page, int size) {

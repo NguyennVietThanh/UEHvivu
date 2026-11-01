@@ -43,7 +43,7 @@ public class SupportController {
   public String inbox(Model m) {
     m.addAttribute("requests", db.queryForList("SELECT TOP 100 * FROM support_requests ORDER BY CASE WHEN replied_at IS NULL THEN 0 ELSE 1 END, id DESC"));
     m.addAttribute("supportAdmin", true);
-    return "support";
+    return "admin-support";
   }
 
   @PostMapping("/admin/support/{id}/reply")

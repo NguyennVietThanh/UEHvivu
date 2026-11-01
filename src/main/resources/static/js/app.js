@@ -125,25 +125,33 @@ if(order){
  async function act(path,body){$$('button',order).forEach(b=>b.disabled=true);message($('#order-message'),'Đang xử lý…');try{await api(path,'POST',body);location.reload();}catch(e){message($('#order-message'),e.message,true);$$('button',order).forEach(b=>b.disabled=false);}}
  $$('[data-payment]').forEach(b=>b.addEventListener('click',()=>act('/bookings/'+id+'/simulated-payments',{outcome:b.dataset.payment,eventKey:key()})));
  $('[data-cancel]')?.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Bạn muốn hủy toàn bộ đơn này? Chỗ giữ sẽ được trả lại; hoàn tiền nếu có cần đối soát.'))act('/bookings/'+id+'/cancellations');});
+ const noteForm=$('#note-form');
+ noteForm?.addEventListener('submit',async e=>{e.preventDefault();const button=noteForm.querySelector('button');button.disabled=true;try{await api('/admin/notes','POST',{bookingId:Number(id),body:noteForm.elements.body.value});location.reload();}catch(err){message(noteForm.querySelector('.form-message'),err.message,true);button.disabled=false;}});
  $$('[data-order-action]').forEach(b=>b.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Xác nhận bạn đã kiểm tra và muốn thực hiện thao tác này?'))act('/admin/bookings/'+id+'/'+b.dataset.orderAction,b.dataset.orderAction==='manual-payments'?{outcome:'SUCCESS',eventKey:key()}:undefined);}));
 }
 const admin=$('#admin-page');
+// Read before the order list rewrites the URL (which drops the hash).
+const initialTab=location.hash.slice(1);
 if(admin){
  const msg=$('#admin-message');let resources=[],offers=[],currentId=null;
- $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>{$$('[data-tab]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});$$('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.tab);if(b.dataset.tab==='inventory')loadStocks();}));
+ // Sidebar entries are links (/admin#tab) so other staff pages can open a pane; here they switch panes in place.
+ $$('[data-tab]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();$$('.admin-tabs > a, .admin-tabs > button').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});$$('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.tab);const dash=$('#admin-dashboard');if(dash)dash.hidden=b.dataset.tab!=='orders';history.replaceState(null,'',location.pathname+location.search+'#'+b.dataset.tab);if(b.dataset.tab==='inventory')loadStocks();}));
  const KINDS={COMBO:'Combo',TOUR:'Tour',BUS:'Xe',ROOM:'Phòng'};let offerPage=0;
  // The catalog table shows one page; `offers` holds that page, which is what the edit buttons open.
  async function loadOffers(page){
-  const data=await api('/admin/offers?page='+page);offers=data.items;offerPage=data.page;
+  const filter=$('#offer-filter'),p=new URLSearchParams({page});if(filter){const q=filter.elements.q.value.trim();if(q)p.set('q',q);if(filter.elements.kind.value)p.set('kind',filter.elements.kind.value);}
+  const data=await api('/admin/offers?'+p);offers=data.items;offerPage=data.page;
   const body=$('#offer-rows');body.replaceChildren();
-  for(const o of offers){const row=document.createElement('tr');for(const v of [o.title,KINDS[o.kind]||o.kind,money(o.price),o.active?'Đang bán':'Ngừng bán']){const td=document.createElement('td');td.textContent=v;row.append(td);}const td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='btn outline small';b.innerHTML='<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/images/icons.svg#edit"></use></svg><span>Chỉnh sửa</span>';b.addEventListener('click',()=>edit(o.id));td.append(b);row.append(td);body.append(row);}
-  $('#offer-summary').textContent=data.totalItems?pageSummary(data,'dịch vụ'):'Chưa có dịch vụ nào.';
+  for(const o of offers){const row=document.createElement('tr');for(const v of [o.title,destinationOptions.find(d=>d.value===o.destination)?.label||o.destination,KINDS[o.kind]||o.kind,money(o.price),o.active?'Đang bán':'Ngừng bán']){const td=document.createElement('td');td.textContent=v;row.append(td);}const td=document.createElement('td'),b=document.createElement('button');b.type='button';b.className='btn outline small';b.innerHTML='<svg class="ui-icon" aria-hidden="true" focusable="false"><use href="/images/icons.svg#edit"></use></svg><span>Chỉnh sửa</span>';b.addEventListener('click',()=>edit(o.id));td.append(b);row.append(td);body.append(row);}
+  $('#offer-summary').textContent=data.totalItems?pageSummary(data,'dịch vụ'):(p.has('q')||p.has('kind')?'Không có dịch vụ phù hợp.':'Chưa có dịch vụ nào.');
   renderPager($('#offer-pager'),data,n=>loadOffers(n).catch(e=>message(msg,e.message,true)));
  }
  async function init(){try{resources=await api('/admin/resources/all');await loadOffers(0);}catch(e){message(msg,e.message,true);}}
  const ready=init(),form=$('#offer-editor');
  // Keep every admin selector in sync with the destination catalog rendered by the server.
  const destinationOptions=[...form.elements.destination.options].map(o=>({value:o.value,label:o.textContent}));
+ const offerFilter=$('#offer-filter');let offerTyping;
+ if(offerFilter){const reloadOffers=()=>loadOffers(0).catch(e=>message(msg,e.message,true));offerFilter.addEventListener('submit',e=>{e.preventDefault();reloadOffers();});offerFilter.elements.kind.addEventListener('change',reloadOffers);offerFilter.elements.q.addEventListener('input',()=>{clearTimeout(offerTyping);offerTyping=setTimeout(reloadOffers,350);});}
  const resourceDestination=$('#resource-form')?.elements.destination;
  const postImage=$('#post-form')?.elements.imageKey;
  for(const select of [resourceDestination,postImage])if(select){const current=select.value;select.replaceChildren(...destinationOptions.map(d=>new Option(d.label,d.value)));if(destinationOptions.some(d=>d.value===current))select.value=current;}
@@ -190,6 +198,8 @@ if(orderFilter){
  const initial=new URLSearchParams(location.search);
  for(const el of orderFilter.elements)if(el.name&&initial.has(el.name)){if(el.type==='checkbox')el.checked=initial.get(el.name)==='true';else el.value=initial.get(el.name);}
  page=Math.max(0,Number(initial.get('page'))||0);
+ // Phones see the orders first; the filters fold away unless the URL already carries some.
+ const filterPanel=$('#order-filter-panel');if(filterPanel&&!initial.toString()&&matchMedia('(max-width:700px)').matches)filterPanel.open=false;
  function query(){const p=new URLSearchParams();for(const el of orderFilter.elements){if(!el.name)continue;if(el.type==='checkbox'){if(el.checked)p.set(el.name,'true');}else if(el.value.trim()&&!(el.tagName==='SELECT'&&el.value===el.options[0].value))p.set(el.name,el.value.trim());}if(page)p.set('page',page);return p;}
  function cell(row,...lines){const td=document.createElement('td');for(const [tag,text,cls] of lines){if(!text)continue;const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;td.append(e);}row.append(td);return td;}
  async function loadOrders(){
@@ -201,11 +211,11 @@ if(orderFilter){
    for(const b of data.items){
     const row=document.createElement('tr');
     cell(row,['small',b.reference],['b',b.title],['span',b.sample?'Đơn mẫu':'','tag']);
-    cell(row,['b',b.contactName],['small',b.email],['small',b.phone]);
+    cell(row,['b',b.contactName],['small',b.email,'order-email'],['small',b.phone]).querySelector('.order-email')?.setAttribute('title',b.email);
     cell(row,['span',b.date.split('-').reverse().join('/')]);
     cell(row,['b',money(b.total)]);
     cell(row,['span',LABELS[b.status]||b.status,'status '+b.status],['small',LABELS[b.paymentStatus]||b.paymentStatus]);
-    const td=document.createElement('td'),link=document.createElement('a');link.className='text-link';link.href='/bookings/'+b.id;link.textContent='Xử lý ↗';td.append(link);row.append(td);
+    const td=document.createElement('td'),link=document.createElement('a');link.className='text-link';link.href='/admin/bookings/'+b.id;link.textContent='Mở đơn';td.append(link);row.append(td);
     body.append(row);
    }
    if(!data.items.length){const row=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='empty-cell';td.textContent='Không có đơn phù hợp. Thử bỏ bớt điều kiện lọc.';row.append(td);body.append(row);}
@@ -278,11 +288,14 @@ if(postForm){
  $('#delete-post').addEventListener('click',()=>remove(postForm,'/admin/posts','bài viết này'));$('#delete-faq').addEventListener('click',()=>remove(faqForm,'/admin/faqs','câu hỏi này'));
  $('[data-tab="content"]').addEventListener('click',loadContent);
 }
+if(admin&&initialTab)$('[data-tab="'+CSS.escape(initialTab)+'"]')?.click();
 
 // Only selections are stored locally. Prices, contact data and availability are server-owned.
 function readCart(){try{const raw=JSON.parse(localStorage.getItem('uehvivu-cart')||'[]');return Array.isArray(raw)?raw.filter(x=>x&&Number.isInteger(x.offerId)&&typeof x.date==='string'&&(x.endDate===undefined||typeof x.endDate==='string')&&Number.isInteger(x.guests)&&Number.isInteger(x.rooms)).map(x=>({...x,children:Number.isInteger(x.children)?x.children:0,infants:Number.isInteger(x.infants)?x.infants:0})).slice(0,10):[];}catch{return [];}}
 function writeCart(items){localStorage.setItem('uehvivu-cart',JSON.stringify(items));$$('[data-cart-count]').forEach(e=>e.textContent=items.length?String(items.length):'');}
 writeCart(readCart());
+// Staff "chat" entries (sidebar, dashboard) open the floating chat inbox that chat.js builds.
+document.addEventListener('click',e=>{if(e.target.closest('[data-open-chat]'))$('.floating-support-chat')?.click();});
 // Sticky top bars get a shadow once the page has scrolled under them.
 $$('.header,.admin-topbar').forEach(bar=>{const update=()=>bar.classList.toggle('is-scrolled',window.scrollY>4);window.addEventListener('scroll',update,{passive:true});update();});
 if($('#cart-page')){

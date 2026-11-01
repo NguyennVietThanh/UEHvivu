@@ -32,6 +32,17 @@ public interface OfferRepository extends JpaRepository<Offer, Long> {
       @Param("text") String text,
       Pageable pageable);
 
+  /** The staff catalog: every offer, on sale or not. As in searchActive, '' means any kind or text. */
+  @Query(
+      """
+      select o from Offer o
+      where (:kind = '' or o.kind = :kind)
+        and (:text = ''
+             or locate(:text, lower(o.title)) > 0
+             or locate(:text, lower(o.destination)) > 0)
+      """)
+  Page<Offer> staffSearch(@Param("kind") String kind, @Param("text") String text, Pageable pageable);
+
   /**
    * The storefront catalog with every filter of the explore page. As in searchActive, an empty
    * string means "any"; dated is non-empty when only offers with a free first-day place between

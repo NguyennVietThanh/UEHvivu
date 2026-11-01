@@ -92,11 +92,6 @@ public class BookingService {
     return LocalDateTime.now(ZoneOffset.UTC);
   }
 
-  /** Bookings excluding the historical sample data loaded by database/seed-10-per-table.sql. */
-  public long countOperational() {
-    return bookings.countByRequestKeyNotLike("sample-%");
-  }
-
   public Page<Booking> search(BookingFilter f, int page, int size) {
     if (f.from() != null && f.to() != null && f.to().isBefore(f.from()))
       throw new Problem(400, "Ngày kết thúc phải từ ngày bắt đầu trở đi");

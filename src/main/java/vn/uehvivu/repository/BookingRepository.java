@@ -22,8 +22,6 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
   @Query("select b from Booking b where b.id=:id")
   Optional<Booking> lock(@Param("id") Long id);
 
-  long countByRequestKeyNotLike(String pattern);
-
   // locate() matches text literally (no LIKE wildcards); text must already be lower-case.
   // "No text filter" is '' rather than null: SQL Server rejects a null bound without a type
   // inside CHARINDEX (nvarchar vs varbinary).

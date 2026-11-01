@@ -311,10 +311,8 @@ public class PageController {
 
   @GetMapping("/admin")
   public String admin(Model m) {
-    // Tables are paged through the admin API; the page only needs counts and the resource choices.
-    m.addAttribute("offerCount", catalog.offers().count());
+    // Tables are paged through the admin API; dashboard figures come from AdminModel.
     m.addAttribute("resources", catalog.resources().findAll());
-    m.addAttribute("bookingCount", booking.countOperational());
     return "admin";
   }
 

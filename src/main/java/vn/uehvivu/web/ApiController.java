@@ -336,9 +336,11 @@ public class ApiController {
 
   @GetMapping("/admin/offers")
   public PageView<OfferView> adminOffers(
+      @RequestParam(required = false) @Size(max = 100) String q,
+      @RequestParam(required = false) @Pattern(regexp = "COMBO|TOUR|BUS|ROOM") String kind,
       @RequestParam(defaultValue = "0") @Min(0) int page,
       @RequestParam(defaultValue = "15") @Min(1) @Max(50) int size) {
-    return PageView.of(catalog.offerPage(page, size), OfferView::of);
+    return PageView.of(catalog.offerPage(kind, q, page, size), OfferView::of);
   }
 
   @PostMapping("/admin/offers")
