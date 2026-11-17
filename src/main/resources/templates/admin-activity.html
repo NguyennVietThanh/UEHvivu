@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Nhật ký thao tác')}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
 <main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('activity')}"></nav>
 <div class="admin-content">
- <div class="section-heading"><div><h1 class="page-title">Nhật ký thao tác</h1><p>Ai đổi giá, mở lịch, xác nhận tiền, hủy đơn, khóa tài khoản hay xuất dữ liệu, và vào lúc nào. Nhật ký chỉ được ghi thêm, không ai sửa hay xóa được.</p></div></div>
+ <div class="section-heading"><div><h1 class="page-title">Nhật ký thao tác</h1><p>Ai làm gì và lúc nào. Không ai sửa hay xóa được nhật ký.</p></div></div>
  <form class="activity-filter" role="search" action="/admin/activity" method="get">
   <label>Người thực hiện<select name="actor"><option value="">Tất cả</option><option th:each="a:${actors}" th:value="${a}" th:text="${a}" th:selected="${a == actor}">email</option></select></label>
   <label>Loại thao tác<select name="area"><option value="">Tất cả</option><option th:each="e:${areas}" th:value="${e.key}" th:text="${e.value}" th:selected="${e.key == area}">Loại</option></select></label>

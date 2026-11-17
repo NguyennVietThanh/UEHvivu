@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Nhân viên')}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
 <main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('staff')}"></nav>
 <div class="admin-content" id="staff-page">
- <div class="section-heading"><div><h1 class="page-title">Nhân viên</h1><p>Quản trị viên làm được mọi việc. Nhân viên CSKH xem đơn và khách hàng, ghi chú đơn, trả lời chat và yêu cầu hỗ trợ; không sửa giá, lịch bán, dịch vụ, không xác nhận tiền hay hủy đơn.</p></div></div>
+ <div class="section-heading"><div><h1 class="page-title">Nhân viên</h1><p>Nhân viên CSKH chỉ xem đơn, khách hàng và trả lời khách; không sửa giá, lịch hay xác nhận tiền.</p></div></div>
  <div class="staff-grid">
   <div class="table-wrap"><table class="staff-table"><thead><tr><th>Nhân viên</th><th>Điện thoại</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
    <tr th:each="s:${members}">

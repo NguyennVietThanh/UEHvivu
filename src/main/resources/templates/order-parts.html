@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"><body>
+<!--/* The booking confirmation shared by the customer page (booking.html) and the guest page (guest-booking.html):
+     what happened and what to do next, the codes to keep, the trip, payment, and the rest folded away. */-->
+
+<section th:fragment="hero" class="order-hero" th:classappend="${'is-' + booking.status}"
+    th:with="awaiting=${booking.status=='PENDING_PAYMENT' and booking.paymentStatus=='AWAITING_REVIEW'}">
+ <div class="order-hero-main">
+  <span class="order-hero-icon" aria-hidden="true"><svg th:if="${booking.status=='PENDING_PAYMENT'}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><th:block th:unless="${booking.status=='PENDING_PAYMENT'}" th:text="${booking.status=='CONFIRMED' or booking.status=='COMPLETED' ? '✓' : '!'}"></th:block></span>
+  <div>
+   <h1 th:switch="${booking.status}">
+    <th:block th:case="'PENDING_PAYMENT'" th:text="${awaiting ? 'Đã nhận báo chuyển khoản' : 'Đã giữ chỗ cho bạn'}"></th:block>
+    <th:block th:case="'CONFIRMED'">Đặt chỗ thành công</th:block>
+    <th:block th:case="'COMPLETED'">Chuyến đi đã hoàn tất</th:block>
+    <th:block th:case="'CANCELLED'">Đơn đã hủy</th:block>
+    <th:block th:case="*">Đơn đã hết hạn giữ chỗ</th:block>
+   </h1>
+   <p th:switch="${booking.status}">
+    <th:block th:case="'PENDING_PAYMENT'"><th:block th:if="${awaiting}">UEHvivu đang đối soát và sẽ xác nhận đơn sớm. Vui lòng không chuyển khoản lại.</th:block><th:block th:unless="${awaiting}">Thanh toán trước <b th:text="${@display.time(booking.expiresAt)}"></b> để hoàn tất đặt chỗ.</th:block></th:block>
+    <th:block th:case="'CONFIRMED'" th:text="${'Đơn đã được xác nhận. Hẹn gặp bạn ngày ' + @display.date(booking.startDate) + '.'}"></th:block>
+    <th:block th:case="'COMPLETED'">Cảm ơn bạn đã đồng hành cùng UEHvivu.</th:block>
+    <th:block th:case="'CANCELLED'" th:text="${booking.paymentStatus=='REFUND_REQUESTED' ? 'Khoản đã thanh toán sẽ được hoàn lại.' : (booking.paymentStatus=='REFUNDED' ? 'Đã hoàn tiền cho đơn này.' : 'Chỗ đã giữ được trả lại.')}"></th:block>
+    <th:block th:case="*">Chỗ đã được trả lại. Bạn có thể đặt lại nếu vẫn còn chỗ.</th:block>
+   </p>
+  </div>
+  <span class="order-countdown" th:if="${booking.status=='PENDING_PAYMENT' and !awaiting}" th:with="ends=${@display.epochMillis(booking.expiresAt)}" th:attr="data-countdown=${ends}" role="timer" aria-live="off"></span>
+ </div>
+ <div class="order-codes">
+  <div class="order-code"><small>Mã đơn</small><strong th:text="${booking.reference}">UV-</strong><button type="button" class="copy-btn" th:attr="data-copy=${booking.reference}" aria-label="Sao chép mã đơn">Sao chép</button></div>
+  <div class="order-code" th:if="${guestAccessCode != null and !guestAccessCode.isBlank()}"><small>Mã truy cập</small><strong th:text="${guestAccessCode}"></strong><button type="button" class="copy-btn" th:attr="data-copy=${guestAccessCode}" aria-label="Sao chép mã truy cập">Sao chép</button></div>
+  <p class="order-keep" th:if="${guestAccessCode != null and !guestAccessCode.isBlank()}">Lưu hai mã này để tra cứu lại đơn trên thiết bị khác.</p>
+ </div>
+</section>
+
+<section th:fragment="trip" class="panel order-trip">
+ <h2 th:text="${booking.offerTitle}">Dịch vụ</h2>
+ <ul class="order-items" th:if="${items.size() > 1}">
+  <li th:each="item:${items}"><div><b th:text="${item.title}"></b><small th:text="${@display.itemLine(item)}"></small></div><strong th:text="${@display.money(item.total)}"></strong></li>
+ </ul>
+ <dl class="trip-facts">
+  <div><dt>Ngày đi</dt><dd th:text="${@display.date(booking.startDate)}"></dd></div>
+  <div th:if="${booking.nights > 0}"><dt>Ngày về</dt><dd th:text="${@display.date(booking.startDate.plusDays(booking.nights))}"></dd></div>
+  <div><dt>Số khách</dt><dd th:text="${items.size() == 1 ? @display.people(items[0]) : booking.guests + ' khách'}"></dd></div>
+  <div th:if="${items.size() == 1 and items[0].rooms > 0}"><dt>Phòng</dt><dd th:text="${items[0].rooms + ' phòng · ' + items[0].nights + ' đêm'}"></dd></div>
+  <div class="trip-contact"><dt>Người liên hệ</dt><dd><span th:text="${booking.contactName}"></span><small th:text="${booking.phone + (booking.contactEmail != null and !booking.contactEmail.isBlank() ? ' · ' + booking.contactEmail : '')}"></small></dd></div>
+ </dl>
+</section>
+
+<aside th:fragment="pay(supportUrl)" class="order-pay">
+ <section class="booking-panel">
+  <div class="total"><span>Tổng tiền</span><strong th:text="${@display.money(booking.total)}"></strong></div>
+  <p class="order-pay-status"><span class="status" th:classappend="${booking.paymentStatus}" th:text="${@display.status(booking.paymentStatus)}"></span></p>
+  <th:block th:if="${booking.status=='PENDING_PAYMENT'}">
+   <th:block th:if="${demoPayments}">
+    <p class="notice">Bản demo: không thu tiền thật.</p>
+    <button class="btn full" data-payment="SUCCESS">Mô phỏng thanh toán thành công</button>
+    <button class="btn outline full" data-payment="FAILURE">Mô phỏng thất bại</button>
+   </th:block>
+   <div th:replace="~{bank-transfer :: payment}"></div>
+   <button sec:authorize="hasRole('ADMIN')" class="btn outline full" data-order-action="manual-payments">Admin xác nhận đã đối soát</button>
+  </th:block>
+  <button sec:authorize="hasRole('ADMIN')" th:if="${booking.paymentStatus=='REFUND_REQUESTED'}" class="btn full" data-order-action="refund-confirmations">Ghi nhận đã hoàn tiền</button>
+  <div class="order-actions">
+   <button type="button" class="btn outline small" data-print>In phiếu</button>
+   <a class="btn outline small" th:href="${supportUrl}">Cần hỗ trợ?</a>
+  </div>
+  <button type="button" class="order-cancel" th:if="${booking.status=='PENDING_PAYMENT'||booking.status=='CONFIRMED'}" data-cancel>Hủy đơn này</button>
+  <p id="order-message" class="form-message" role="status"></p>
+ </section>
+</aside>
+
+<section th:fragment="more" class="panel order-more">
+ <details><summary>Chính sách hủy và hoàn tiền</summary><p th:text="${booking.policySnapshot}"></p></details>
+ <details><summary th:text="${'Lịch sử đơn (' + history.size() + ')'}">Lịch sử đơn</summary><div class="timeline" th:each="h:${history}"><span class="timeline-dot"></span><div><b th:text="${h.message}"></b><small th:text="${@display.time(h.createdAt)}"></small></div></div></details>
+ <details th:unless="${payments.empty}"><summary th:text="${'Các lần thanh toán (' + payments.size() + ')'}">Thanh toán</summary><div th:each="p:${payments}" class="payment-log"><b th:text="${@display.status(p.status)}"></b><small th:text="${(p.method=='SIMULATED' ? 'Mô phỏng' : 'Đối soát thủ công') + ' · ' + @display.time(p.createdAt)}"></small></div></details>
+</section>
+</body></html>

@@ -232,7 +232,7 @@ if(orderFilter){
     cell(row,['b',b.contactName],['small',b.email,'order-email'],['small',b.phone]).querySelector('.order-email')?.setAttribute('title',b.email);
     cell(row,['span',b.date.split('-').reverse().join('/')]);
     cell(row,['b',money(b.total)]);
-    cell(row,['span',LABELS[b.status]||b.status,'status '+b.status],['small',LABELS[b.paymentStatus]||b.paymentStatus]);
+    cell(row,['span',LABELS[b.status]||b.status,'status '+b.status],['small',b.paymentStatus==='PENDING'?'':LABELS[b.paymentStatus]||b.paymentStatus]);
     const td=document.createElement('td'),link=document.createElement('a');link.className='text-link';link.href='/admin/bookings/'+b.id;link.textContent='Mở đơn';td.append(link);row.append(td);
     body.append(row);
    }
@@ -404,3 +404,12 @@ if($('#staff-page')){
 }
 // The action log filters apply as soon as one is picked.
 $$('.activity-filter select').forEach(s=>s.addEventListener('change',()=>s.form.requestSubmit()));
+// "Sao chép" buttons copy their data-copy value (order code, access code, bank details).
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;
+ try{await navigator.clipboard.writeText(b.dataset.copy);const label=b.textContent;b.textContent='Đã chép';b.classList.add('is-done');setTimeout(()=>{b.textContent=label;b.classList.remove('is-done');},1600);}
+ catch{window.UIFeedback?.show('Không sao chép tự động được, hãy bôi đen để sao chép.','warning');}});
+$$('[data-print]').forEach(b=>b.addEventListener('click',()=>window.print()));
+// Time left to pay for a held booking; at zero the page reloads to show it expired.
+$$('[data-countdown]').forEach(el=>{const end=Number(el.dataset.countdown);
+ const tick=()=>{const left=Math.max(0,end-Date.now()),m=Math.floor(left/60000),s=Math.floor(left/1000)%60;el.textContent=left?'Còn '+m+':'+String(s).padStart(2,'0'):'Hết giờ giữ chỗ';el.classList.toggle('is-low',left<180000);if(!left){clearInterval(timer);setTimeout(()=>location.reload(),1500);}};
+ const timer=setInterval(tick,1000);tick();});

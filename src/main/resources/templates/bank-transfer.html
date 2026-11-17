@@ -1,16 +1,21 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
 <section th:fragment="payment" th:unless="${demoPayments}" class="bank-transfer">
- <p class="notice" th:if="${bankTransfer.empty}">Chưa cấu hình tài khoản ngân hàng nhận tiền. Vui lòng liên hệ quản trị để được hỗ trợ.</p>
+ <p class="notice" th:if="${bankTransfer.empty}">Chưa cấu hình tài khoản nhận tiền. Vui lòng liên hệ CSKH UEHvivu để thanh toán.</p>
  <div th:unless="${bankTransfer.empty}">
-  <h3>Chuyển khoản ngân hàng</h3>
   <th:block th:unless="${booking.paymentStatus=='AWAITING_REVIEW'}">
-   <img th:src="${bankTransfer.url}" alt="Mã QR chuyển khoản ngân hàng. Nếu ảnh không tải, dùng thông tin bên dưới." referrerpolicy="no-referrer" width="280" height="350" style="display:block;max-width:100%;height:auto;margin:16px auto;border-radius:12px">
-   <dl class="info-grid"><div><dt>Ngân hàng</dt><dd th:text="${bankTransfer.bank}"></dd></div><div><dt>Số tài khoản</dt><dd th:text="${bankTransfer.account}"></dd></div><div><dt>Chủ tài khoản</dt><dd th:text="${bankTransfer.name}"></dd></div><div><dt>Số tiền (VND)</dt><dd th:text="${@display.money(booking.total)}"></dd></div><div><dt>Nội dung chuyển khoản</dt><dd th:text="${bankTransfer.note}"></dd></div></dl>
-   <p>Kiểm tra người nhận, số tiền và nội dung trong ứng dụng ngân hàng trước khi chuyển.</p>
+   <h3>Quét mã để chuyển khoản</h3>
+   <img class="bank-qr" th:src="${bankTransfer.url}" alt="Mã QR chuyển khoản. Nếu ảnh không tải, dùng thông tin bên dưới." referrerpolicy="no-referrer" width="280" height="350">
+   <dl class="bank-rows">
+    <div><dt>Ngân hàng</dt><dd th:text="${bankTransfer.bank}"></dd></div>
+    <div><dt>Số tài khoản</dt><dd><span th:text="${bankTransfer.account}"></span><button type="button" class="copy-btn" th:attr="data-copy=${bankTransfer.account}" aria-label="Sao chép số tài khoản">Sao chép</button></dd></div>
+    <div><dt>Chủ tài khoản</dt><dd th:text="${bankTransfer.name}"></dd></div>
+    <div><dt>Số tiền</dt><dd><span th:text="${@display.money(booking.total)}"></span><button type="button" class="copy-btn" th:attr="data-copy=${booking.total.longValue()}" aria-label="Sao chép số tiền">Sao chép</button></dd></div>
+    <div><dt>Nội dung</dt><dd><b th:text="${bankTransfer.note}"></b><button type="button" class="copy-btn" th:attr="data-copy=${bankTransfer.note}" aria-label="Sao chép nội dung chuyển khoản">Sao chép</button></dd></div>
+   </dl>
+   <p class="fine-print">Giữ đúng số tiền và nội dung để đơn được xác nhận nhanh.</p>
    <button type="button" class="btn full" data-transfer-report>Tôi đã chuyển khoản</button>
-   <small>Ảnh QR được tạo qua VietQR.io từ thông tin nhận tiền, số tiền và mã đơn.</small>
   </th:block>
-  <p class="notice" role="status" th:if="${booking.paymentStatus=='AWAITING_REVIEW'}">Đã nhận thông báo của bạn, đang chờ admin đối soát. Vui lòng không chuyển tiền lần nữa. Báo chuyển khoản không tự gia hạn giữ chỗ; nếu đơn hết hạn, hãy liên hệ hỗ trợ.</p>
+  <p class="notice" role="status" th:if="${booking.paymentStatus=='AWAITING_REVIEW'}">Đã nhận báo chuyển khoản, đang chờ đối soát. Báo chuyển khoản không gia hạn giữ chỗ; nếu đơn hết hạn, hãy liên hệ hỗ trợ.</p>
  </div>
 </section>
 </body></html>

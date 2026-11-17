@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Khách hàng')}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
 <main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('customers')}"></nav>
 <div class="admin-content">
- <div class="section-heading"><div><h1 class="page-title">Khách hàng</h1><p>Khách mua gần đây nhất hiện trước. Chi tiêu chỉ tính đơn đã xác nhận hoặc đã hoàn thành.</p></div></div>
+ <div class="section-heading"><div><h1 class="page-title">Khách hàng</h1></div></div>
  <form class="customer-search" role="search" action="/admin/customers" method="get"><label>Tìm khách<input name="q" type="search" maxlength="100" th:value="${q}" placeholder="Tên, email hoặc số điện thoại"></label><button class="btn small"><svg class="ui-icon" aria-hidden="true"><use href="/images/icons.svg#search"></use></svg><span>Tìm</span></button></form>
  <p class="result-count" th:text="${nav.summary}">Hiển thị</p>
  <div class="table-wrap"><table class="customer-table"><thead><tr><th>Khách hàng</th><th>Điện thoại</th><th>Số đơn</th><th>Đã chi</th><th>Đơn gần nhất</th><th>Trạng thái</th></tr></thead><tbody>

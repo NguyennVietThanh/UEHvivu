@@ -19,7 +19,7 @@ public class OfferImageController {
  private static Map<String,Object> stockPhoto(Map<String,Object> photo,int position,Object url,Object thumb){
   var entry=new java.util.HashMap<String,Object>(photo);
   entry.put("position",position);entry.put("url",url);entry.put("thumb",thumb);
-  entry.put("caption","Ảnh tham khảo điểm đến — "+photo.get("title")+". Không phải ảnh xác nhận xe, phòng hoặc tiện ích đi kèm.");
+  entry.put("caption","Ảnh minh họa — "+photo.get("title"));
   return entry;
  }
  @PostMapping("/api/v1/admin/offers/{id}/images")

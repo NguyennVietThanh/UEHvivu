@@ -1,8 +1,7 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
 <section class="panel" th:fragment="editor" th:if="${guestBooking == null or !guestBooking}">
  <h2>Danh sách hành khách</h2>
- <p th:text="${'Đã cung cấp tên ' + travelers.size() + '/' + travelerTotal + ' người.'}"></p>
- <p>Có thể bổ sung tên sau khi đặt. Nhà cung cấp sẽ hướng dẫn thời hạn và thông tin cần thiết trước chuyến đi.</p>
+ <p class="muted" th:text="${'Đã có tên ' + travelers.size() + '/' + travelerTotal + ' người · có thể bổ sung sau khi đặt.'}"></p>
  <form id="traveler-editor" th:if="${booking.status=='PENDING_PAYMENT'||booking.status=='CONFIRMED'}">
   <details><summary>Bổ sung hoặc sửa danh sách</summary>
    <fieldset id="saved-traveler-fields" class="travelers" th:attr="data-counts=${travelerCounts}"><legend>Họ tên theo giấy tờ · Có thể lưu danh sách chưa đầy đủ</legend>

@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Hộp thư hỗ trợ')}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
 <main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('support')}"></nav>
 <div class="admin-content">
- <div class="section-heading"><div><h1 class="page-title">Hộp thư hỗ trợ</h1><p>Yêu cầu chưa trả lời hiện trước. Khách xem phản hồi trong mục Hỗ trợ của tài khoản.</p></div></div>
+ <div class="section-heading"><div><h1 class="page-title">Hộp thư hỗ trợ</h1><p>Yêu cầu chưa trả lời hiện trước.</p></div></div>
  <p class="notice success" th:if="${supportMessage}" th:text="${supportMessage}"></p><p class="notice error" th:if="${supportError}" th:text="${supportError}"></p>
  <p class="muted" th:if="${requests.empty}">Chưa có yêu cầu hỗ trợ nào.</p>
  <article class="panel support-item" th:each="r:${requests}" th:classappend="${r['reply']==null} ? 'is-open'"><div class="support-head"><span class="status" th:classappend="${r['reply']==null ? 'PENDING_PAYMENT' : 'CONFIRMED'}" th:text="${r['reply']==null ? 'Chờ phản hồi' : 'Đã phản hồi'}"></span><h2 th:text="${r['subject']}"></h2><a th:href="@{/admin(q=${r['account_email']},samples=true)}" th:text="${r['account_email']}" title="Xem các đơn của khách này"></a></div><p class="support-message" th:text="${r['message']}"></p><form th:action="@{/admin/support/{id}/reply(id=${r['id']})}" method="post"><label>Phản hồi cho khách<textarea name="reply" maxlength="3000" rows="3" required th:text="${r['reply']}"></textarea></label><button class="btn small" th:text="${r['reply']==null ? 'Gửi phản hồi' : 'Cập nhật phản hồi'}">Gửi phản hồi</button></form></article>

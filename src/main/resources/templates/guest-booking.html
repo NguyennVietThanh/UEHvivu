@@ -3,54 +3,17 @@
 <head th:replace="~{fragments :: head('Chi tiết đặt dịch vụ')}"></head>
 <body>
 <header th:replace="~{fragments :: nav}"></header>
-<main class="container section" id="order-page" th:data-booking-id="${booking.id}">
+<main class="container section order-page" id="order-page" th:data-booking-id="${booking.id}">
   <div class="breadcrumb"><a href="/booking-lookup">Tra cứu đơn</a><span>/</span><span th:text="${booking.reference}"></span></div>
-  <div class="section-heading">
-    <div><span class="eyebrow" th:text="${booking.reference}"></span><h1 class="page-title" th:text="${booking.offerTitle}"></h1></div>
-    <span class="status" th:classappend="${booking.status}" th:text="${@display.status(booking.status)}"></span>
-  </div>
-
-  <section class="panel guest-access-card">
-    <div><h2>Mã truy cập đơn</h2><p>Hãy lưu mã này cùng mã đơn. Bạn cần mã truy cập khi tra cứu lại trên thiết bị khác.</p></div>
-    <strong class="guest-access-code" th:text="${guestAccessCode == null or guestAccessCode.isBlank() ? 'Đơn cũ không yêu cầu' : guestAccessCode}"></strong>
-    <a class="btn outline small" th:href="@{/guest/bookings/{id}/support(id=${booking.id})}">Yêu cầu hỗ trợ</a>
-  </section>
-
-  <div class="detail-layout">
+  <section th:replace="~{order-parts :: hero}"></section>
+  <div class="detail-layout order-layout">
     <div>
-      <section class="panel">
-        <h2>Thông tin chuyến đi</h2>
-        <div class="order-item" th:each="item:${items}">
-          <h3 th:text="${item.title}"></h3>
-          <p th:text="${@display.date(item.startDate) + (item.nights > 0 ? ' → ' + @display.date(item.endDate) : '') + ' · ' + (item.guests - item.children) + ' người lớn' + (item.children > 0 ? ' · ' + item.children + ' trẻ em' : '') + (item.infants > 0 ? ' · ' + item.infants + ' em bé' : '') + ' · ' + item.rooms + ' phòng · ' + item.nights + ' đêm'}"></p>
-          <strong th:text="${@display.money(item.total)}"></strong>
-        </div>
-        <dl class="info-grid">
-          <div><dt>Ngày bắt đầu</dt><dd th:text="${@display.date(booking.startDate)}"></dd></div>
-          <div><dt>Khách · phòng · thời gian</dt><dd th:text="${booking.guests}+' khách · '+${booking.rooms}+' phòng · '+${booking.nights}+' đêm'"></dd></div>
-          <div><dt>Người liên hệ</dt><dd th:text="${booking.contactName}"></dd></div>
-          <div><dt>Số điện thoại</dt><dd th:text="${booking.phone}"></dd></div>
-          <div><dt>Email</dt><dd th:text="${booking.contactEmail}"></dd></div>
-        </dl>
-      </section>
-      <section class="panel"><h2>Chính sách áp dụng cho đơn</h2><p th:text="${booking.policySnapshot}"></p></section>
-      <section class="panel"><h2>Lịch sử đơn hàng</h2><div class="timeline" th:each="h:${history}"><span class="timeline-dot"></span><div><b th:text="${h.message}"></b><small th:text="${@display.time(h.createdAt)}"></small></div></div></section>
+      <section th:replace="~{order-parts :: trip}"></section>
+      <section th:replace="~{order-parts :: more}"></section>
     </div>
-    <aside>
-      <section class="booking-panel">
-        <span class="eyebrow">THÔNG TIN THANH TOÁN</span>
-        <div class="total"><span>Tổng đơn</span><strong th:text="${@display.money(booking.total)}"></strong></div>
-        <p><span class="status" th:text="${@display.status(booking.paymentStatus)}"></span></p>
-        <th:block th:if="${booking.status=='PENDING_PAYMENT'}">
-          <p>Giữ chỗ đến <b th:text="${@display.time(booking.expiresAt)}"></b> (giờ Việt Nam).</p>
-          <div th:replace="~{bank-transfer :: payment}"></div>
-        </th:block>
-        <button class="btn danger full" th:if="${booking.status=='PENDING_PAYMENT'||booking.status=='CONFIRMED'}" data-cancel>Hủy toàn bộ đơn</button>
-        <p id="order-message" class="form-message" role="status"></p>
-      </section>
-      <section class="panel" th:unless="${payments.empty}"><h3>Lần thanh toán</h3><div th:each="p:${payments}" class="payment-log"><b th:text="${@display.status(p.status)}"></b><small th:text="${@display.time(p.createdAt)}"></small></div></section>
-    </aside>
+    <aside th:replace="~{order-parts :: pay(${'/guest/bookings/' + booking.id + '/support'})}"></aside>
   </div>
 </main>
 <footer th:replace="~{fragments :: footer}"></footer>
-</body></html>
+</body>
+</html>

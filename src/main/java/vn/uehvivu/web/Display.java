@@ -42,6 +42,23 @@ public class Display {
     return NumberFormat.getInstance(Locale.forLanguageTag("vi-VN")).format(n) + " ₫";
   }
 
+  /** Who travels, for example "2 người lớn · 1 trẻ em"; children and infants only when there are some. */
+  public String people(vn.uehvivu.domain.BookingItem i) {
+    return (i.guests - i.children) + " người lớn" + (i.children > 0 ? " · " + i.children + " trẻ em" : "")
+        + (i.infants > 0 ? " · " + i.infants + " em bé" : "");
+  }
+
+  /** One booked service in a line: dates, people, rooms (only when the service has rooms) and nights. */
+  public String itemLine(vn.uehvivu.domain.BookingItem i) {
+    return date(i.startDate) + (i.endDate != null && i.endDate.isAfter(i.startDate) ? " → " + date(i.endDate) : "") + " · " + people(i)
+        + (i.rooms > 0 ? " · " + i.rooms + " phòng" : "") + (i.nights > 0 ? " · " + i.nights + " đêm" : "");
+  }
+
+  /** A stored UTC time as epoch milliseconds, for countdowns in the browser. */
+  public long epochMillis(LocalDateTime utc) {
+    return utc.toInstant(ZoneOffset.UTC).toEpochMilli();
+  }
+
   public String date(LocalDate d) {
     return d.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
   }
