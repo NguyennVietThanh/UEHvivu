@@ -19,6 +19,7 @@ import vn.uehvivu.web.Dtos.*;
 @Validated
 public class ApiController {
   @org.springframework.beans.factory.annotation.Autowired private GuestBookingAccess guestAccess;
+  @org.springframework.beans.factory.annotation.Autowired private Captcha captcha;
   private final CatalogService catalog;
   private final BookingService booking;
   private final ContentService content;
@@ -162,7 +163,7 @@ public class ApiController {
   @PostMapping("/bookings")
   public ResponseEntity<BookingView> create(@Valid @RequestBody CreateBooking input, Principal p,
       jakarta.servlet.http.HttpServletRequest request) {
-    if(p==null)guestAccess.checkCreate(request);
+    if(p==null){guestAccess.checkCreate(request);captcha.verify(request.getHeader("X-Captcha-Token"),request.getRemoteAddr());}
     var b = booking.create(input, p==null?null:p.getName());
     if(p==null)guestAccess.grant(request.getSession(),b.id,b.guestAccessCode);
     return ResponseEntity.created(java.net.URI.create("/api/v1/bookings/" + b.id))
@@ -177,7 +178,7 @@ public class ApiController {
   @PostMapping("/bookings/cart")
   public ResponseEntity<BookingView> checkout(@Valid @RequestBody CartInput input, Principal p,
       jakarta.servlet.http.HttpServletRequest request) {
-    if(p==null)guestAccess.checkCreate(request);
+    if(p==null){guestAccess.checkCreate(request);captcha.verify(request.getHeader("X-Captcha-Token"),request.getRemoteAddr());}
     var b = booking.createCart(input, p==null?null:p.getName());
     if(p==null)guestAccess.grant(request.getSession(),b.id,b.guestAccessCode);
     return ResponseEntity.created(java.net.URI.create("/api/v1/bookings/" + b.id))

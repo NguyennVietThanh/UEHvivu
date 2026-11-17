@@ -13,14 +13,15 @@ import vn.uehvivu.service.*;
 public class GuestBookingController {
   private final BookingService booking;
   private final GuestBookingAccess access;
+  private final Captcha captcha;
   private final org.springframework.jdbc.core.JdbcTemplate db;
   @Value("${app.hold-minutes}") int holdMinutes;
   @Value("${app.demo-payments}") boolean demoPayments;
   @Value("${app.support.zalo-url:}") String zaloUrl;
 
-  GuestBookingController(BookingService booking,GuestBookingAccess access,
+  GuestBookingController(BookingService booking,GuestBookingAccess access,Captcha captcha,
       org.springframework.jdbc.core.JdbcTemplate db){
-    this.booking=booking;this.access=access;this.db=db;
+    this.booking=booking;this.access=access;this.captcha=captcha;this.db=db;
   }
 
   @ModelAttribute
@@ -41,6 +42,7 @@ public class GuestBookingController {
       @RequestParam(required=false) String accessCode,HttpServletRequest request,Model model){
     try{
       access.checkLookup(request);
+      captcha.verify(request.getParameter("cf-turnstile-response"),request.getRemoteAddr());
       var found=booking.guestLookup(reference,phone,accessCode);
       access.grant(request.getSession(),found.id,found.guestAccessCode);
       return "redirect:/guest/bookings/"+found.id;

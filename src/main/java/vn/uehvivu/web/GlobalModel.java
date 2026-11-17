@@ -10,6 +10,14 @@ public class GlobalModel {
   @Value("${app.hold-minutes}")
   int holdMinutes;
 
+  @org.springframework.beans.factory.annotation.Autowired vn.uehvivu.service.Captcha captcha;
+
+  /** Blank while the robot check is off, so pages render no widget. */
+  @ModelAttribute("captchaSiteKey")
+  String captchaSiteKey() {
+    return captcha.siteKey();
+  }
+
   @ModelAttribute("holdMinutes")
   int holdMinutes() {
     return holdMinutes;

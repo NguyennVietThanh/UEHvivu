@@ -40,6 +40,7 @@ public class BookingService {
     return bookings.save(b);
   }
   @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
+  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
   public final BookingRepository bookings;
   public final AllocationRepository allocations;
   public final PaymentRepository payments;
@@ -307,6 +308,7 @@ public class BookingService {
     }
     history(
         b, contactEmail, "Tạo đơn " + in.items().size() + " dịch vụ, giữ chỗ " + holdMinutes + " phút");
+    events.publishEvent(new BookingMail.Event(BookingMail.Kind.BOOKED, b.id, b.guestAccessCode));
     return b;
   }
 
@@ -455,6 +457,7 @@ public class BookingService {
     b.status = "CANCELLED";
     if (b.paymentStatus.equals("SUCCEEDED")) b.paymentStatus = "REFUND_REQUESTED";
     history(b, actor, "Hủy đơn; hoàn tiền nếu có cần đối soát");
+    events.publishEvent(new BookingMail.Event(BookingMail.Kind.CANCELLED, b.id, null));
     return bookings.save(b);
   }
 
@@ -496,6 +499,7 @@ public class BookingService {
     if (p.status.equals("SUCCEEDED")) {
       b.status = "CONFIRMED";
       b.paymentStatus = "SUCCEEDED";
+      events.publishEvent(new BookingMail.Event(BookingMail.Kind.PAID, b.id, null));
     } else b.paymentStatus = "FAILED";
     history(b, email, (manual ? "Đối soát thủ công: " : "Mô phỏng thanh toán: ") + p.status);
     return bookings.save(b);
@@ -509,6 +513,7 @@ public class BookingService {
       throw new Problem(409, "Đơn không chờ hoàn tiền");
     b.paymentStatus = "REFUNDED";
     history(b, actor, "Ghi nhận đã đối soát hoàn tiền; hệ thống không chuyển tiền");
+    events.publishEvent(new BookingMail.Event(BookingMail.Kind.REFUNDED, b.id, null));
     return bookings.save(b);
   }
 

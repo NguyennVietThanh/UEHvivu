@@ -37,9 +37,13 @@ async function api(path,method='GET',body){
  const headers={'Accept':'application/json'};
  if(body!==undefined)headers['Content-Type']='application/json';
  if(method!=='GET')headers[$('meta[name="_csrf_header"]').content]=$('meta[name="_csrf"]').content;
+ // Guest checkout carries the Turnstile token (one use only, so the widget is reset after each try).
+ const captcha=method==='POST'&&(path==='/bookings'||path==='/bookings/cart')?$('[name="cf-turnstile-response"]')?.value:'';
+ if(captcha)headers['X-Captcha-Token']=captcha;
  let response;
  try{response=await fetch('/api/v1'+path,{method,headers,credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)});}
  catch(e){throw new Error('Không thể kết nối máy chủ. Vui lòng kiểm tra mạng và thử lại.');}
+ finally{if(captcha)window.turnstile?.reset();}
  const data=await response.json().catch(()=>({}));
  if(!response.ok){
   const fallback=response.status===401?'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.':response.status===403?'Quyền truy cập hoặc phiên đã thay đổi. Hãy tải lại trang.':response.status===429?'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.':response.status>=500?'Hệ thống đang bận. Vui lòng thử lại sau ít phút.':'Không thể xử lý yêu cầu. Vui lòng kiểm tra thông tin.';

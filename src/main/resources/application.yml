@@ -1,4 +1,16 @@
 spring:
+  # Booking emails stay off until MAIL_USERNAME and MAIL_PASSWORD (a Gmail app password) are set.
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   servlet:
     multipart:
       max-file-size: 5MB
@@ -39,6 +51,14 @@ app:
     account-name: ${APP_BANK_TRANSFER_ACCOUNT_NAME:}
   zone: Asia/Ho_Chi_Minh
   hold-minutes: 15
+  # Public address used in email links, for example https://uehvivu.example.vn (blank = no link).
+  public-url: ${APP_PUBLIC_URL:}
+  mail:
+    from: ${MAIL_FROM:}
+  # Cloudflare Turnstile for guest booking and lookup; off until both keys are set.
+  captcha:
+    site-key: ${TURNSTILE_SITE_KEY:}
+    secret-key: ${TURNSTILE_SECRET_KEY:}
   # Personal data of guest orders is erased this many months after the trip ended (accounting data stays).
   guest-retention-months: ${APP_GUEST_RETENTION_MONTHS:24}
   seed: ${APP_SEED:false}

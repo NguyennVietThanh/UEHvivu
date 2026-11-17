@@ -18,6 +18,7 @@
       <label>Số điện thoại<input type="tel" name="phone" required maxlength="25" autocomplete="tel"></label>
       <label>Mã truy cập<input name="accessCode" th:value="${accessCode}" maxlength="8" pattern="[A-Za-z2-9]{8}" placeholder="8 ký tự" autocomplete="off"></label>
       <p class="fine-print">Đơn khách vãng lai được tạo trước bản cập nhật này có thể để trống mã truy cập.</p>
+      <th:block th:replace="~{fragments :: captcha}"></th:block>
       <button class="btn full">Tra cứu đơn hàng <svg class="ui-icon" aria-hidden="true"><use href="/images/icons.svg#search"></use></svg></button>
     </form>
     <p class="fine-print">Đã có tài khoản? <a href="/login">Đăng nhập để xem các chuyến đi</a>.</p>
