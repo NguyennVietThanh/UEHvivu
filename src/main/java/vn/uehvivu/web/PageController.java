@@ -26,6 +26,7 @@ public class PageController {
   private final ReviewService reviews;
   private final GuestBookingAccess guestAccess;
   private final EmailVerification verification;
+  private final PasswordReset passwordReset;
   private static final Map<String, String> KINDS = Map.of("COMBO", "Combo", "TOUR", "Tour", "BUS", "Xe", "ROOM", "Phòng");
 
   @Value("${app.demo-payments}")
@@ -35,7 +36,7 @@ public class PageController {
 
   public PageController(
       CatalogService c, BookingService b, PasswordEncoder e, AccountService a, ContentService t, PhotoCredits pc,
-      ReviewService r,GuestBookingAccess guestAccess,EmailVerification verification) {
+      ReviewService r,GuestBookingAccess guestAccess,EmailVerification verification,PasswordReset passwordReset) {
     catalog = c;
     booking = b;
     encoder = e;
@@ -45,6 +46,7 @@ public class PageController {
     reviews = r;
     this.guestAccess=guestAccess;
     this.verification=verification;
+    this.passwordReset=passwordReset;
   }
 
   private static String siteBase() {
@@ -247,6 +249,39 @@ public class PageController {
       return "redirect:" + SecurityConfig.withNext("/login?checkEmail", next);
     }
     return "redirect:" + SecurityConfig.withNext("/login?registered", next);
+  }
+
+  @GetMapping("/forgot-password")
+  public String forgotPassword(Model m) {
+    m.addAttribute("resetAvailable", passwordReset.available());
+    return "forgot-password";
+  }
+
+  /** Always the same answer, so the form cannot be used to find out who has an account. */
+  @PostMapping("/forgot-password")
+  public String forgotPassword(@RequestParam(required = false) String email) {
+    passwordReset.request(email, siteBase());
+    return "redirect:/forgot-password?sent";
+  }
+
+  @GetMapping("/reset-password")
+  public String resetPassword(@RequestParam(required = false) String token, Model m) {
+    m.addAttribute("token", token);
+    m.addAttribute("linkValid", passwordReset.valid(token));
+    return "reset-password";
+  }
+
+  @PostMapping("/reset-password")
+  public String resetPassword(
+      @RequestParam(required = false) String token, @RequestParam(required = false) String password,
+      @RequestParam(required = false) String confirmPassword, RedirectAttributes flash) {
+    try {
+      passwordReset.complete(token, password, confirmPassword);
+      return "redirect:/login?passwordReset";
+    } catch (Problem e) {
+      flash.addFlashAttribute("error", e.getMessage());
+      return "redirect:" + org.springframework.web.util.UriComponentsBuilder.fromPath("/reset-password").queryParam("token", token).encode().toUriString();
+    }
   }
 
   /** The link from the sign-up email. */

@@ -260,6 +260,22 @@ public class CatalogService {
     return quote(o, s, needs(o, s));
   }
 
+  /**
+   * The price check behind the offer page: a day without a schedule is an ordinary answer (unavailable, with the
+   * reason as the only detail), not an error. Booking still refuses such a day through needs().
+   */
+  @Transactional(readOnly = true)
+  public Quote previewQuote(Selection s) {
+    Offer o = offer(s.offerId());
+    try {
+      return quote(o, s, needs(o, s));
+    } catch (Problem p) {
+      if (p.status != 409) throw p;
+      return new Quote(o.id, o.title, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, List.of(p.getMessage()),
+          nights(o, s.date(), s.endDate()));
+    }
+  }
+
   private Quote quote(Offer o, Selection s, List<Need> needs) {
     int stay = nights(o, s.date(), s.endDate());
     var details = new ArrayList<String>();

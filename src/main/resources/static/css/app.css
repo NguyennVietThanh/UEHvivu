@@ -619,3 +619,4 @@ main.container.section:not(#cart-page):not(#order-page):not(.service-detail-page
 
 /* Login: ask for a new email confirmation link */
 .resend-verify{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:10px}
+.forgot-link{margin:-6px 0 14px;text-align:right;font-size:13px}

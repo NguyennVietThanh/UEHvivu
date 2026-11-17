@@ -162,4 +162,39 @@ class MailAndCaptchaTest {
     verify(mail, after(500).never()).send(any(SimpleMailMessage.class));
     mvc.perform(get("/verify-email").param("token", second)).andExpect(redirectedUrl("/login?verified"));
   }
+
+  @Autowired org.springframework.security.crypto.password.PasswordEncoder encoder;
+
+  @Test void forgottenPasswordsAreResetByAOneHourSingleUseLink() throws Exception {
+    String email = "quenmk-" + UUID.randomUUID() + "@test.vn";
+    db.update("INSERT INTO accounts(email,password,full_name,role) VALUES(?,?,?,?)", email, encoder.encode("MatKhauCu2026"), "Hồ Thị Lan", "CUSTOMER");
+    mvc.perform(post("/forgot-password").with(csrf()).param("email", " " + email.toUpperCase() + " ")).andExpect(redirectedUrl("/forgot-password?sent"));
+    var sent = nextMail();
+    assertArrayEquals(new String[] {email}, sent.getTo());
+    var link = java.util.regex.Pattern.compile("https://uehvivu\\.test/reset-password\\?token=([A-Za-z0-9_-]{43})").matcher(sent.getText());
+    assertTrue(link.find(), sent.getText());
+    String token = link.group(1);
+    // Asking again within the minute, or for an unknown email, sends nothing and looks the same.
+    mvc.perform(post("/forgot-password").with(csrf()).param("email", email)).andExpect(redirectedUrl("/forgot-password?sent"));
+    mvc.perform(post("/forgot-password").with(csrf()).param("email", "khong-co@test.vn")).andExpect(redirectedUrl("/forgot-password?sent"));
+    verify(mail, after(500).never()).send(any(SimpleMailMessage.class));
+
+    mvc.perform(get("/reset-password").param("token", token)).andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"confirmPassword\"")));
+    mvc.perform(post("/reset-password").with(csrf()).param("token", token).param("password", "MatKhauMoi2026").param("confirmPassword", "KhacNhau2026"))
+        .andExpect(redirectedUrl("/reset-password?token=" + token)).andExpect(flash().attribute("error", "Hai lần nhập mật khẩu không khớp."));
+    mvc.perform(post("/reset-password").with(csrf()).param("token", token).param("password", "MatKhauMoi2026").param("confirmPassword", "MatKhauMoi2026"))
+        .andExpect(redirectedUrl("/login?passwordReset"));
+    mvc.perform(login(email, "MatKhauCu2026")).andExpect(redirectedUrl("/login?error"));
+    mvc.perform(login(email, "MatKhauMoi2026"))
+        .andExpect(org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated());
+    mvc.perform(get("/reset-password").param("token", token)).andExpect(content().string(org.hamcrest.Matchers.containsString("đã hết hạn")));
+
+    // A link older than an hour no longer works.
+    db.update("UPDATE accounts SET reset_sent_at=? WHERE email=?", LocalDateTime.now(ZoneOffset.UTC).minusMinutes(2), email);
+    mvc.perform(post("/forgot-password").with(csrf()).param("email", email));
+    String late = nextMail().getText().replaceAll("(?s).*token=([A-Za-z0-9_-]{43}).*", "$1");
+    db.update("UPDATE accounts SET reset_sent_at=? WHERE email=?", LocalDateTime.now(ZoneOffset.UTC).minusMinutes(61), email);
+    mvc.perform(post("/reset-password").with(csrf()).param("token", late).param("password", "MatKhauKhac2026").param("confirmPassword", "MatKhauKhac2026"))
+        .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("hết hạn")));
+  }
 }

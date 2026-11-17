@@ -98,6 +98,8 @@ if(bookingForm){
   try{
    const q=await api('/quotes','POST',selection());if(current!==revision)return;
    const box=$('#quote');box.replaceChildren();
+   // No schedule for that day: the answer carries no price, only the reason.
+   if(!q.available&&Number(q.total)===0){box.textContent=(q.details[0]||'Chưa có lịch bán')+'. Hãy chọn ngày khác.';setMobilePrice('Chưa có lịch bán','Vui lòng đổi ngày');return;}
    const chosen=selection();
    const summary=(chosen.guests-chosen.children)+' người lớn'+(chosen.children?' · '+chosen.children+' trẻ em':'')+(chosen.infants?' · '+chosen.infants+' em bé':'')+(['COMBO','ROOM'].includes(bookingForm.dataset.kind)?' · '+chosen.rooms+' phòng':'');
    $('#quote-selection').textContent=summary;

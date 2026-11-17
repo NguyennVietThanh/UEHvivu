@@ -39,4 +39,10 @@ public class Account {
   public String verifyTokenHash;
 
   public java.time.LocalDateTime verifySentAt;
+
+  /** SHA-256 of a pending "quên mật khẩu" token, and when it was sent; the link works for one hour. */
+  @Column(length = 64)
+  public String resetTokenHash;
+
+  public java.time.LocalDateTime resetSentAt;
 }

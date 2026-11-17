@@ -157,7 +157,7 @@ public class ApiController {
 
   @PostMapping("/quotes")
   public Quote quote(@Valid @RequestBody Selection selection) {
-    return catalog.quote(selection);
+    return catalog.previewQuote(selection);
   }
 
   @PostMapping("/bookings")

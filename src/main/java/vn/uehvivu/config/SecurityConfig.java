@@ -19,6 +19,16 @@ import vn.uehvivu.repository.AccountRepository;
 
 @Configuration
 public class SecurityConfig {
+  /**
+   * Scripts only from this site and Cloudflare Turnstile; fonts from Google Fonts; images may also be bank QR codes
+   * (VietQR), data: URIs and local previews (blob:). Inline styles stay allowed because templates and scripts set them.
+   */
+  static final String CONTENT_SECURITY_POLICY =
+      "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; "
+          + "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+          + "img-src 'self' data: blob: https://img.vietqr.io; connect-src 'self'; frame-src https://challenges.cloudflare.com; "
+          + "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'";
+
   /** Accepts only same-site paths such as /offers/1; never //host, /\host or absolute URLs. */
   public static boolean isLocalPath(String path) {
     return path != null && path.matches("/(?![/\\\\])\\S*");
@@ -158,6 +168,18 @@ public class SecurityConfig {
         // Unlimited sessions per user, but registered so a lock or a password reset can end them.
         .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions).expiredUrl("/login?ended"))
         .logout(l -> l.logoutSuccessUrl("/"))
+        // Spring already sends nosniff, X-Frame-Options DENY and HSTS over https; these add the rest.
+        .headers(
+            h ->
+                h.contentSecurityPolicy(c -> c.policyDirectives(CONTENT_SECURITY_POLICY))
+                    .referrerPolicy(
+                        r ->
+                            r.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy
+                                    .STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                    .addHeaderWriter(
+                        new org.springframework.security.web.header.writers.StaticHeadersWriter(
+                            "Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")))
         .exceptionHandling(
             e ->
                 e.defaultAuthenticationEntryPointFor(

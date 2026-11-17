@@ -433,6 +433,33 @@ class BookingIntegrationTest {
   }
 
   @Test
+  void aDayWithoutScheduleIsAnUnavailableQuoteButStillCannotBeBooked() throws Exception {
+    var noSchedule = day.plusDays(3);
+    mvc.perform(post("/api/v1/quotes").with(csrf()).contentType("application/json")
+            .content("{\"offerId\":" + offer.id + ",\"date\":\"" + noSchedule + "\",\"guests\":1,\"rooms\":1}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.available").value(false))
+        .andExpect(jsonPath("$.details[0]").value(org.hamcrest.Matchers.startsWith("Chưa có lịch bán")));
+    var problem = assertThrows(Problem.class,
+        () -> service.create(new CreateBooking(offer.id, noSchedule, 1, 1, "Khách", "0901234567", UUID.randomUUID().toString(), null, 0, 0, List.of()), customer.email));
+    assertEquals(409, problem.status);
+  }
+
+  @Test
+  void pagesSendBrowserSecurityHeaders() throws Exception {
+    mvc.perform(get("/"))
+        .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")))
+        .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("script-src 'self' https://challenges.cloudflare.com;")))
+        .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+        .andExpect(header().string("Permissions-Policy", org.hamcrest.Matchers.containsString("camera=()")))
+        .andExpect(header().string("X-Frame-Options", "DENY"))
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+    // Without email there is no reset link to send, so the page points to support instead.
+    mvc.perform(get("/forgot-password")).andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Hiện chưa gửi được email")));
+  }
+
+  @Test
   void cartCombinesItemsAndReleasesAggregatedInventory() {
     var input =
         new CartInput(
