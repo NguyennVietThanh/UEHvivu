@@ -118,4 +118,48 @@ class MailAndCaptchaTest {
     mvc.perform(get("/offers/" + offer.id).with(user(customer.email)))
         .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("cf-turnstile"))));
   }
+
+  @Autowired org.springframework.jdbc.core.JdbcTemplate db;
+
+  org.springframework.test.web.servlet.RequestBuilder login(String email, String password) {
+    return org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin("/login").user(email).password(password);
+  }
+
+  String register(String email) throws Exception {
+    mvc.perform(post("/register").with(csrf()).param("fullName", "Vũ Minh Khoa").param("email", email)
+            .param("password", "MatKhauMoi2026").param("confirmPassword", "MatKhauMoi2026"))
+        .andExpect(redirectedUrl("/login?checkEmail"));
+    var sent = nextMail();
+    assertArrayEquals(new String[] {email}, sent.getTo());
+    var link = java.util.regex.Pattern.compile("https://uehvivu\\.test/verify-email\\?token=([A-Za-z0-9_-]{43})").matcher(sent.getText());
+    assertTrue(link.find(), sent.getText());
+    return link.group(1);
+  }
+
+  @Test void newSignUpsConfirmTheirEmailBeforeSigningIn() throws Exception {
+    String email = "dangky-" + UUID.randomUUID() + "@test.vn", token = register(email);
+    assertEquals(Boolean.FALSE, db.queryForObject("SELECT email_verified FROM accounts WHERE email=?", Boolean.class, email));
+    assertNotEquals(token, db.queryForObject("SELECT verify_token_hash FROM accounts WHERE email=?", String.class, email), "only a hash is stored");
+    mvc.perform(login(email, "MatKhauMoi2026")).andExpect(redirectedUrl("/login?unverified"));
+    // A wrong password says nothing about the account being unconfirmed.
+    mvc.perform(login(email, "sai-mat-khau-1")).andExpect(redirectedUrl("/login?error"));
+    mvc.perform(get("/verify-email").param("token", "khong-dung")).andExpect(redirectedUrl("/login?verifyFailed"));
+    mvc.perform(get("/verify-email").param("token", token)).andExpect(redirectedUrl("/login?verified"));
+    mvc.perform(login(email, "MatKhauMoi2026"))
+        .andExpect(org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated());
+    mvc.perform(get("/verify-email").param("token", token)).andExpect(redirectedUrl("/login?verifyFailed"));
+  }
+
+  @Test void confirmationLinksExpireAndCanBeResentOnceAMinute() throws Exception {
+    String email = "guilai-" + UUID.randomUUID() + "@test.vn", first = register(email);
+    db.update("UPDATE accounts SET verify_sent_at=? WHERE email=?", LocalDateTime.now(ZoneOffset.UTC).minusHours(25), email);
+    mvc.perform(get("/verify-email").param("token", first)).andExpect(redirectedUrl("/login?verifyFailed"));
+    mvc.perform(post("/verify-email/resend").with(csrf()).param("email", email.toUpperCase())).andExpect(redirectedUrl("/login?resent"));
+    String second = nextMail().getText().replaceAll("(?s).*token=([A-Za-z0-9_-]{43}).*", "$1");
+    // Asking again within the minute, or for an unknown email, sends nothing and answers the same way.
+    mvc.perform(post("/verify-email/resend").with(csrf()).param("email", email)).andExpect(redirectedUrl("/login?resent"));
+    mvc.perform(post("/verify-email/resend").with(csrf()).param("email", "khong-ton-tai@test.vn")).andExpect(redirectedUrl("/login?resent"));
+    verify(mail, after(500).never()).send(any(SimpleMailMessage.class));
+    mvc.perform(get("/verify-email").param("token", second)).andExpect(redirectedUrl("/login?verified"));
+  }
 }

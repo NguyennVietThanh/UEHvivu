@@ -616,3 +616,6 @@ main.container.section:not(#cart-page):not(#order-page):not(.service-detail-page
  .activity-table td:nth-child(4){grid-column:1/-1;grid-row:2}.activity-table td:nth-child(2){grid-column:1/-1;grid-row:3;color:#5f6d64}
  .staff-table td.empty-cell,.activity-table td.empty-cell{grid-column:1/-1;text-align:center}
 }
+
+/* Login: ask for a new email confirmation link */
+.resend-verify{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:10px}

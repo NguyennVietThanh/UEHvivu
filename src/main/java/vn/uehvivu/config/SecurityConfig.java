@@ -64,11 +64,13 @@ public class SecurityConfig {
   }
 
   @Bean
-  UserDetailsService users(AccountRepository accounts) {
+  UserDetailsService users(AccountRepository accounts, vn.uehvivu.service.EmailVerification verification) {
     return email ->
         accounts
             .findByEmail(email.toLowerCase().trim())
-            .map(a -> User.withUsername(a.email).password(a.password).roles(a.role).accountLocked(a.locked).build())
+            .map(a -> User.withUsername(a.email).password(a.password).roles(a.role).accountLocked(a.locked)
+                // An unconfirmed sign-up waits for its email link, but only while email can be sent.
+                .disabled(verification.required() && !a.emailVerified).build())
             .orElseThrow(() -> new UsernameNotFoundException("Tài khoản không tồn tại"));
   }
 
@@ -146,9 +148,10 @@ public class SecurityConfig {
                         (req, res, ex) -> {
                           throttle.failed(req);
                           boolean locked = ex instanceof org.springframework.security.authentication.LockedException;
+                          boolean unconfirmed = ex instanceof org.springframework.security.authentication.DisabledException;
                           res.sendRedirect(
                               withNext(
-                                  req.getContextPath() + (locked ? "/login?disabled" : "/login?error"),
+                                  req.getContextPath() + (locked ? "/login?disabled" : unconfirmed ? "/login?unverified" : "/login?error"),
                                   req.getParameter("next")));
                         })
                     .permitAll())

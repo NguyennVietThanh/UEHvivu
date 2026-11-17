@@ -1,12 +1,6 @@
 package vn.uehvivu.service;
 
 import java.time.format.DateTimeFormatter;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -24,45 +18,24 @@ public class BookingMail {
   /** accessCode is only known when a guest order is created; it is never stored in plain text. */
   public record Event(Kind kind, long bookingId, String accessCode) {}
 
-  private static final Logger log = LoggerFactory.getLogger(BookingMail.class);
-  private final ObjectProvider<JavaMailSender> sender;
+  private final Mailer mailer;
   private final BookingRepository bookings;
-  private final boolean enabled;
-  private final String from;
   private final String siteUrl;
 
-  public BookingMail(
-      ObjectProvider<JavaMailSender> sender, BookingRepository bookings,
-      @Value("${spring.mail.username:}") String username, @Value("${spring.mail.password:}") String password,
-      @Value("${app.mail.from:}") String from, @Value("${app.public-url:}") String siteUrl) {
-    this.sender = sender;
+  public BookingMail(Mailer mailer, BookingRepository bookings) {
+    this.mailer = mailer;
     this.bookings = bookings;
-    this.enabled = !username.isBlank() && !password.isBlank();
-    this.from = from.isBlank() ? username : from;
-    this.siteUrl = siteUrl.replaceAll("/+$", "");
-  }
-
-  public boolean enabled() {
-    return enabled;
+    this.siteUrl = mailer.siteUrl();
   }
 
   @Async
   @TransactionalEventListener(fallbackExecution = true)
   public void on(Event event) {
-    if (!enabled) return;
+    if (!mailer.enabled()) return;
     var b = bookings.findById(event.bookingId()).orElse(null);
     if (b == null || b.contactEmail == null || b.contactEmail.isBlank()) return;
-    var message = new SimpleMailMessage();
-    message.setFrom("UEHvivu <" + from + ">");
-    message.setTo(b.contactEmail);
-    message.setSubject(subject(event.kind(), b));
-    message.setText(body(event, b));
-    try {
-      sender.getObject().send(message);
-    } catch (RuntimeException e) {
-      // The order itself is done; a mail server problem must not undo it.
-      log.warn("Could not email {} about booking {}: {}", event.kind(), b.reference, e.getMessage());
-    }
+    // The order itself is done; Mailer only logs a mail server problem.
+    mailer.send(b.contactEmail, subject(event.kind(), b), body(event, b));
   }
 
   static String subject(Kind kind, Booking b) {

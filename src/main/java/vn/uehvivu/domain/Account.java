@@ -29,4 +29,14 @@ public class Account {
   /** Set by staff; a locked account cannot sign in. */
   @Column(nullable = false)
   public boolean locked;
+
+  /** False only for a self sign-up whose email link has not been opened yet (and only while email is switched on). */
+  @Column(nullable = false)
+  public boolean emailVerified = true;
+
+  /** SHA-256 of the pending email link token, and when it was sent; the link works for 24 hours. */
+  @Column(length = 64)
+  public String verifyTokenHash;
+
+  public java.time.LocalDateTime verifySentAt;
 }

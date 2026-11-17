@@ -25,6 +25,7 @@ public class PageController {
   private final PhotoCredits photoCredits;
   private final ReviewService reviews;
   private final GuestBookingAccess guestAccess;
+  private final EmailVerification verification;
   private static final Map<String, String> KINDS = Map.of("COMBO", "Combo", "TOUR", "Tour", "BUS", "Xe", "ROOM", "Phòng");
 
   @Value("${app.demo-payments}")
@@ -34,7 +35,7 @@ public class PageController {
 
   public PageController(
       CatalogService c, BookingService b, PasswordEncoder e, AccountService a, ContentService t, PhotoCredits pc,
-      ReviewService r,GuestBookingAccess guestAccess) {
+      ReviewService r,GuestBookingAccess guestAccess,EmailVerification verification) {
     catalog = c;
     booking = b;
     encoder = e;
@@ -43,6 +44,11 @@ public class PageController {
     photoCredits = pc;
     reviews = r;
     this.guestAccess=guestAccess;
+    this.verification=verification;
+  }
+
+  private static String siteBase() {
+    return org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath().toUriString();
   }
 
   @ModelAttribute
@@ -236,7 +242,24 @@ public class PageController {
       flash.addFlashAttribute("error", "Email đã được sử dụng.");
       return retry;
     }
+    if (verification.required()) {
+      verification.start(email, siteBase());
+      return "redirect:" + SecurityConfig.withNext("/login?checkEmail", next);
+    }
     return "redirect:" + SecurityConfig.withNext("/login?registered", next);
+  }
+
+  /** The link from the sign-up email. */
+  @GetMapping("/verify-email")
+  public String verifyEmail(@RequestParam(required = false) String token) {
+    return verification.confirm(token) ? "redirect:/login?verified" : "redirect:/login?verifyFailed";
+  }
+
+  /** Same answer whether or not the email has an unconfirmed account, so it cannot be used to probe for accounts. */
+  @PostMapping("/verify-email/resend")
+  public String resendVerification(@RequestParam(required = false) String email) {
+    verification.resend(email, siteBase());
+    return "redirect:/login?resent";
   }
 
   @GetMapping("/account")
