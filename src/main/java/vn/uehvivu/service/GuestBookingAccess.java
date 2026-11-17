@@ -4,6 +4,7 @@ import jakarta.servlet.http.*;
 import java.time.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** Session-scoped access grants and small in-memory limits for guest checkout and lookup. */
@@ -24,6 +25,17 @@ public class GuestBookingAccess {
     });
     if(recent.size()>limit)throw new Problem(429,"Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.");
   }
+
+  /** Forgets addresses with no attempt inside the longest window (30 minutes), so the map does not grow forever. */
+  @Scheduled(fixedDelay=600000)
+  public void forgetOldAttempts(){ forgetAttemptsBefore(Instant.now().minus(Duration.ofMinutes(30))); }
+
+  void forgetAttemptsBefore(Instant cutoff){
+    for(var key:attempts.keySet())
+      attempts.computeIfPresent(key,(k,list)->list.stream().anyMatch(t->t.isAfter(cutoff))?list:null);
+  }
+
+  int trackedAddresses(){ return attempts.size(); }
 
   @SuppressWarnings("unchecked")
   public void grant(HttpSession session,Long bookingId,String accessCode){

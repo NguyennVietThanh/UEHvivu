@@ -39,6 +39,8 @@ app:
     account-name: ${APP_BANK_TRANSFER_ACCOUNT_NAME:}
   zone: Asia/Ho_Chi_Minh
   hold-minutes: 15
+  # Personal data of guest orders is erased this many months after the trip ended (accounting data stays).
+  guest-retention-months: ${APP_GUEST_RETENTION_MONTHS:24}
   seed: ${APP_SEED:false}
   admin-password: ${ADMIN_PASSWORD:}
   demo-payments: ${DEMO_PAYMENTS:false}
