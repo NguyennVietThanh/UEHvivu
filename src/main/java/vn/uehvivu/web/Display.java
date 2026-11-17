@@ -12,8 +12,8 @@ public class Display {
   public String offerImage(String kind, String imageKey) {
     if (imageKey != null && imageKey.matches("upload[0-9]+")) return "/service-images/" + imageKey.substring(6);
     return switch (kind) {
-      case "BUS" -> "/images/service-bus.svg";
-      case "ROOM" -> "/images/service-room.svg";
+      case "BUS" -> "/images/service-bus.jpg";
+      case "ROOM" -> "/images/service-room.jpg";
       default -> "/images/" + imageKey + ".jpg";
     };
   }
@@ -23,6 +23,10 @@ public class Display {
   /** Card-size (720px) version of a stock cover, so listing pages do not download 1600px photos. */
   public String offerThumb(String kind, String imageKey) {
     String full = offerImage(kind, imageKey);
+    if (imageKey == null || !imageKey.matches("upload[0-9]+")) {
+      if ("BUS".equals(kind)) return "/images/thumbs/service-bus.jpg";
+      if ("ROOM".equals(kind)) return "/images/thumbs/service-room.jpg";
+    }
     if (imageKey == null || !full.startsWith("/images/") || !full.endsWith(".jpg")) return full;
     return THUMBS.computeIfAbsent(imageKey, k -> new org.springframework.core.io.ClassPathResource("static/images/thumbs/" + k + ".jpg").exists())
         ? "/images/thumbs/" + imageKey + ".jpg"

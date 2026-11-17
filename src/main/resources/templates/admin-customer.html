@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head(${detail.customer().fullName()})}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"><head th:replace="~{fragments :: head(${detail.customer().fullName()})}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
 <main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('customers')}"></nav>
 <div class="admin-content" th:with="c=${detail.customer()}">
  <div class="breadcrumb"><a href="/admin/customers">Khách hàng</a><span>/</span><span th:text="${c.fullName()}"></span></div>
@@ -9,7 +9,8 @@
   <aside><section class="panel admin-actions" id="customer-page" th:data-customer-id="${c.id()}"><h2>Tài khoản</h2>
    <p class="fine-print" th:unless="${c.locked()}">Khóa khi khách vi phạm hoặc có dấu hiệu gian lận. Khách sẽ bị đăng xuất và không đăng nhập lại được cho tới khi mở khóa. Đơn đã đặt vẫn giữ nguyên.</p>
    <p class="fine-print" th:if="${c.locked()}">Tài khoản đang bị khóa: khách không đăng nhập được. Mở khóa để khách dùng lại bình thường.</p>
-   <button type="button" class="btn full" th:classappend="${c.locked()} ? '' : 'danger'" th:attr="data-customer-lock=${!c.locked()}" th:text="${c.locked()} ? 'Mở khóa tài khoản' : 'Khóa tài khoản'">Khóa tài khoản</button>
+   <p sec:authorize="!hasRole('ADMIN')" class="fine-print">Chỉ quản trị viên được khóa hoặc mở khóa tài khoản.</p>
+   <button sec:authorize="hasRole('ADMIN')" type="button" class="btn full" th:classappend="${c.locked()} ? '' : 'danger'" th:attr="data-customer-lock=${!c.locked()}" th:text="${c.locked()} ? 'Mở khóa tài khoản' : 'Khóa tài khoản'">Khóa tài khoản</button>
    <a class="text-link" th:href="@{/admin(q=${c.email()},samples=true)}">Xem trong danh sách đơn →</a>
    <p id="customer-message" class="form-message" role="status"></p></section></aside>
  </div>

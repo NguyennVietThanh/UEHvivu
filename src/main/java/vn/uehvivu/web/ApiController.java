@@ -18,14 +18,32 @@ import vn.uehvivu.web.Dtos.*;
 @RequestMapping("/api/v1")
 @Validated
 public class ApiController {
+  @org.springframework.beans.factory.annotation.Autowired private GuestBookingAccess guestAccess;
   private final CatalogService catalog;
   private final BookingService booking;
   private final ContentService content;
+  private final AdminLog log;
 
-  public ApiController(CatalogService c, BookingService b, ContentService t) {
+  public ApiController(CatalogService c, BookingService b, ContentService t, AdminLog l) {
     catalog = c;
     booking = b;
     content = t;
+    log = l;
+  }
+
+  private String offerTitle(Long id) {
+    return catalog.offers().findById(id).map(o -> o.title).orElse("#" + id);
+  }
+
+  private String resourceName(Long id) {
+    return catalog.resources().findById(id).map(r -> r.name).orElse("#" + id);
+  }
+
+  /** What customers pay or see of an offer, read before an edit so the log can say what changed. */
+  private record Terms(BigDecimal price, int discount, boolean active) {
+    static Terms of(Offer o) {
+      return new Terms(o.price, o.discountPercent, o.active);
+    }
   }
 
   public record OfferView(
@@ -46,7 +64,13 @@ public class ApiController {
       String badge,
       String highlights,
       String includes,
-      String excludes) {
+      String excludes,
+      String operatorName,
+      String pickupPoint,
+      String dropoffPoint,
+      String departureTime,
+      String arrivalTime,
+      String baggagePolicy) {
     static OfferView of(Offer o) {
       return new OfferView(
           o.id,
@@ -66,7 +90,13 @@ public class ApiController {
           o.badge,
           o.highlights,
           o.includes,
-          o.excludes);
+          o.excludes,
+          o.operatorName,
+          o.pickupPoint,
+          o.dropoffPoint,
+          o.departureTime,
+          o.arrivalTime,
+          o.baggagePolicy);
     }
   }
 
@@ -81,7 +111,9 @@ public class ApiController {
       BigDecimal total,
       String status,
       String paymentStatus,
-      LocalDateTime expiresAt) {
+      LocalDateTime expiresAt,
+      String viewUrl,
+      String guestAccessCode) {
     static BookingView of(Booking b) {
       return new BookingView(
           b.id,
@@ -94,7 +126,9 @@ public class ApiController {
           b.total,
           b.status,
           b.paymentStatus,
-          b.expiresAt);
+          b.expiresAt,
+          b.accountId==null?"/guest/bookings/"+b.id:"/bookings/"+b.id,
+          b.guestAccessCode);
     }
   }
 
@@ -126,8 +160,11 @@ public class ApiController {
   }
 
   @PostMapping("/bookings")
-  public ResponseEntity<BookingView> create(@Valid @RequestBody CreateBooking input, Principal p) {
-    var b = booking.create(input, p.getName());
+  public ResponseEntity<BookingView> create(@Valid @RequestBody CreateBooking input, Principal p,
+      jakarta.servlet.http.HttpServletRequest request) {
+    if(p==null)guestAccess.checkCreate(request);
+    var b = booking.create(input, p==null?null:p.getName());
+    if(p==null)guestAccess.grant(request.getSession(),b.id,b.guestAccessCode);
     return ResponseEntity.created(java.net.URI.create("/api/v1/bookings/" + b.id))
         .body(BookingView.of(b));
   }
@@ -138,8 +175,11 @@ public class ApiController {
   }
 
   @PostMapping("/bookings/cart")
-  public ResponseEntity<BookingView> checkout(@Valid @RequestBody CartInput input, Principal p) {
-    var b = booking.createCart(input, p.getName());
+  public ResponseEntity<BookingView> checkout(@Valid @RequestBody CartInput input, Principal p,
+      jakarta.servlet.http.HttpServletRequest request) {
+    if(p==null)guestAccess.checkCreate(request);
+    var b = booking.createCart(input, p==null?null:p.getName());
+    if(p==null)guestAccess.grant(request.getSession(),b.id,b.guestAccessCode);
     return ResponseEntity.created(java.net.URI.create("/api/v1/bookings/" + b.id))
         .body(BookingView.of(b));
   }
@@ -193,14 +233,22 @@ public class ApiController {
 
   @PostMapping("/admin/resources")
   @ResponseStatus(HttpStatus.CREATED)
-  public ResourceView createResource(@Valid @RequestBody ResourceInput input) {
-    return ResourceView.of(catalog.saveResource(null, input));
+  public ResourceView createResource(@Valid @RequestBody ResourceInput input, Principal p) {
+    var r = catalog.saveResource(null, input);
+    log.record(p.getName(), "CATALOG", "Thêm tài nguyên “" + r.name + "”"
+        + (r.kind.equals("ROOM") ? " · giá đêm " + AdminLog.money(r.nightlyPrice) : ""), "/admin#resources");
+    return ResourceView.of(r);
   }
 
   @PutMapping("/admin/resources/{id}")
   public ResourceView updateResource(
-      @PathVariable Long id, @Valid @RequestBody ResourceInput input) {
-    return ResourceView.of(catalog.saveResource(id, input));
+      @PathVariable Long id, @Valid @RequestBody ResourceInput input, Principal p) {
+    BigDecimal before = catalog.resources().findById(id).map(r -> r.nightlyPrice).orElse(null);
+    var r = catalog.saveResource(id, input);
+    boolean repriced = before != null && before.compareTo(r.nightlyPrice) != 0;
+    log.record(p.getName(), repriced ? "PRICE" : "CATALOG", "Sửa tài nguyên “" + r.name + "”"
+        + (repriced ? ": giá đêm " + AdminLog.money(before) + " → " + AdminLog.money(r.nightlyPrice) : ""), "/admin#resources");
+    return ResourceView.of(r);
   }
 
   public record PostView(
@@ -235,19 +283,25 @@ public class ApiController {
 
   @PostMapping("/admin/posts")
   @ResponseStatus(HttpStatus.CREATED)
-  public PostView addPost(@Valid @RequestBody PostInput input) {
-    return PostView.of(content.savePost(null, input));
+  public PostView addPost(@Valid @RequestBody PostInput input, Principal p) {
+    var post = content.savePost(null, input);
+    log.record(p.getName(), "CONTENT", "Thêm bài viết “" + post.title + "”" + (post.published ? "" : " (bản nháp)"),
+        post.published ? "/blog/" + post.slug : null);
+    return PostView.of(post);
   }
 
   @PutMapping("/admin/posts/{id}")
-  public PostView updatePost(@PathVariable Long id, @Valid @RequestBody PostInput input) {
-    return PostView.of(content.savePost(id, input));
+  public PostView updatePost(@PathVariable Long id, @Valid @RequestBody PostInput input, Principal p) {
+    var post = content.savePost(id, input);
+    log.record(p.getName(), "CONTENT", "Sửa bài viết “" + post.title + "”" + (post.published ? "" : " (bản nháp)"),
+        post.published ? "/blog/" + post.slug : null);
+    return PostView.of(post);
   }
 
   @DeleteMapping("/admin/posts/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deletePost(@PathVariable Long id) {
-    content.deletePost(id);
+  public void deletePost(@PathVariable Long id, Principal p) {
+    log.record(p.getName(), "CONTENT", "Xóa bài viết “" + content.deletePost(id).title + "”", null);
   }
 
   @GetMapping("/admin/faqs")
@@ -259,19 +313,23 @@ public class ApiController {
 
   @PostMapping("/admin/faqs")
   @ResponseStatus(HttpStatus.CREATED)
-  public FaqView addFaq(@Valid @RequestBody FaqInput input) {
-    return FaqView.of(content.saveFaq(null, input));
+  public FaqView addFaq(@Valid @RequestBody FaqInput input, Principal p) {
+    var faq = content.saveFaq(null, input);
+    log.record(p.getName(), "CONTENT", "Thêm câu hỏi thường gặp “" + faq.question + "”", "/faq");
+    return FaqView.of(faq);
   }
 
   @PutMapping("/admin/faqs/{id}")
-  public FaqView updateFaq(@PathVariable Long id, @Valid @RequestBody FaqInput input) {
-    return FaqView.of(content.saveFaq(id, input));
+  public FaqView updateFaq(@PathVariable Long id, @Valid @RequestBody FaqInput input, Principal p) {
+    var faq = content.saveFaq(id, input);
+    log.record(p.getName(), "CONTENT", "Sửa câu hỏi thường gặp “" + faq.question + "”", "/faq");
+    return FaqView.of(faq);
   }
 
   @DeleteMapping("/admin/faqs/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deleteFaq(@PathVariable Long id) {
-    content.deleteFaq(id);
+  public void deleteFaq(@PathVariable Long id, Principal p) {
+    log.record(p.getName(), "CONTENT", "Xóa câu hỏi thường gặp “" + content.deleteFaq(id).question + "”", null);
   }
 
   public record RoomRateView(LocalDate date, BigDecimal price) {}
@@ -289,13 +347,23 @@ public class ApiController {
   }
 
   @PutMapping("/admin/room-rates")
-  public Map<String, Integer> setRoomRates(@Valid @RequestBody RoomRateInput input) {
-    return Map.of("updated", catalog.setRoomRates(input));
+  public Map<String, Integer> setRoomRates(@Valid @RequestBody RoomRateInput input, Principal p) {
+    int updated = catalog.setRoomRates(input);
+    log.record(p.getName(), "PRICE",
+        (input.price() == null ? "Bỏ giá riêng" : "Đặt giá " + AdminLog.money(input.price()) + "/đêm cho") + " phòng “"
+            + resourceName(input.resourceId()) + "”, " + AdminLog.day(input.from()) + "–" + AdminLog.day(input.to())
+            + " (" + updated + " đêm)", "/admin#inventory");
+    return Map.of("updated", updated);
   }
 
   @PutMapping("/admin/stock-ranges")
-  public Map<String, Integer> stockRange(@Valid @RequestBody StockRangeInput input) {
-    return Map.of("updated", catalog.stockRange(input));
+  public Map<String, Integer> stockRange(@Valid @RequestBody StockRangeInput input, Principal p) {
+    int updated = catalog.stockRange(input);
+    log.record(p.getName(), "SCHEDULE",
+        (input.capacity() == 0 ? "Đóng lịch" : "Mở lịch " + input.capacity() + " chỗ/ngày cho") + " “"
+            + resourceName(input.resourceId()) + "”, " + AdminLog.day(input.from()) + "–" + AdminLog.day(input.to())
+            + " (" + updated + " ngày)", "/admin#inventory");
+    return Map.of("updated", updated);
   }
 
   @GetMapping("/bookings")
@@ -325,7 +393,13 @@ public class ApiController {
 
   @PostMapping("/bookings/{id}/cancellations")
   public BookingView cancel(@PathVariable Long id, Principal p) {
-    return BookingView.of(booking.cancel(id, p.getName()));
+    String before = booking.bookings().findById(id).map(b -> b.status).orElse(null);
+    var b = booking.cancel(id, p.getName());
+    // A customer cancelling their own booking is in its history; an administrator cancelling for them is logged too.
+    if (!b.status.equals(before) && !Objects.equals(b.accountId,booking.account(p.getName()).id))
+      log.record(p.getName(), "ORDER", "Hủy đơn " + b.reference + " thay khách"
+          + (b.paymentStatus.equals("REFUND_REQUESTED") ? " · cần hoàn " + AdminLog.money(b.total) : ""), "/admin/bookings/" + id);
+    return BookingView.of(b);
   }
 
   @PostMapping("/bookings/{id}/simulated-payments")
@@ -345,13 +419,32 @@ public class ApiController {
 
   @PostMapping("/admin/offers")
   @ResponseStatus(HttpStatus.CREATED)
-  public OfferView add(@Valid @RequestBody OfferInput input) {
-    return OfferView.of(catalog.save(null, input));
+  public OfferView add(@Valid @RequestBody OfferInput input, Principal p) {
+    var o = catalog.save(null, input);
+    log.record(p.getName(), "CATALOG", "Thêm dịch vụ “" + o.title + "” · giá " + AdminLog.money(o.price)
+        + (o.discountPercent > 0 ? " · giảm " + o.discountPercent + "%" : "") + (o.active ? "" : " · chưa mở bán"), "/offers/" + o.id);
+    return OfferView.of(o);
   }
 
   @PutMapping("/admin/offers/{id}")
-  public OfferView update(@PathVariable Long id, @Valid @RequestBody OfferInput input) {
-    return OfferView.of(catalog.save(id, input));
+  public OfferView update(@PathVariable Long id, @Valid @RequestBody OfferInput input, Principal p) {
+    var before = catalog.offers().findById(id).map(Terms::of).orElse(null);
+    var o = catalog.save(id, input);
+    var after = Terms.of(o);
+    var changes = new ArrayList<String>();
+    boolean repriced = false;
+    if (before != null && before.price().compareTo(after.price()) != 0) {
+      changes.add("giá " + AdminLog.money(before.price()) + " → " + AdminLog.money(after.price()));
+      repriced = true;
+    }
+    if (before != null && before.discount() != after.discount()) {
+      changes.add("giảm giá " + before.discount() + "% → " + after.discount() + "%");
+      repriced = true;
+    }
+    if (before != null && before.active() != after.active()) changes.add(after.active() ? "mở bán" : "ngừng bán");
+    log.record(p.getName(), repriced ? "PRICE" : "CATALOG",
+        "Sửa dịch vụ “" + o.title + "”" + (changes.isEmpty() ? "" : ": " + String.join("; ", changes)), "/offers/" + o.id);
+    return OfferView.of(o);
   }
 
   public record PartView(Long resourceId, int dayOffset, int durationDays, String basis) {
@@ -368,8 +461,11 @@ public class ApiController {
   @PutMapping("/admin/offers/{id}/components")
   public List<PartView> components(
       @PathVariable Long id,
-      @RequestBody @NotEmpty @Size(max = 12) List<@Valid ComponentInput> input) {
-    return catalog.replaceComponents(id, input).stream().map(PartView::of).toList();
+      @RequestBody @NotEmpty @Size(max = 12) List<@Valid ComponentInput> input,
+      Principal p) {
+    var parts = catalog.replaceComponents(id, input).stream().map(PartView::of).toList();
+    log.record(p.getName(), "CATALOG", "Cập nhật thành phần dịch vụ “" + offerTitle(id) + "” (" + parts.size() + " phần)", "/offers/" + id);
+    return parts;
   }
 
   public record ItineraryView(Long id, int dayNo, String title, String meals, String body) {
@@ -387,8 +483,11 @@ public class ApiController {
   @PutMapping("/admin/offers/{id}/itinerary")
   public List<ItineraryView> itinerary(
       @PathVariable Long id,
-      @RequestBody @Size(max = 30) List<@Valid ItineraryInput> input) {
-    return catalog.replaceItinerary(id, input).stream().map(ItineraryView::of).toList();
+      @RequestBody @Size(max = 30) List<@Valid ItineraryInput> input,
+      Principal p) {
+    var days = catalog.replaceItinerary(id, input).stream().map(ItineraryView::of).toList();
+    log.record(p.getName(), "CATALOG", "Cập nhật lịch trình “" + offerTitle(id) + "” (" + days.size() + " ngày)", "/offers/" + id);
+    return days;
   }
 
   @GetMapping("/admin/resources")
@@ -427,8 +526,10 @@ public class ApiController {
   }
 
   @PutMapping("/admin/stocks")
-  public Map<String, Object> stock(@Valid @RequestBody StockInput input) {
+  public Map<String, Object> stock(@Valid @RequestBody StockInput input, Principal p) {
     var s = catalog.stock(input);
+    log.record(p.getName(), "SCHEDULE", "Đặt " + s.capacity + " chỗ cho “" + resourceName(input.resourceId()) + "” ngày "
+        + AdminLog.day(input.date()), "/admin#inventory");
     return Map.of("id", s.id, "capacity", s.capacity, "reserved", s.reserved);
   }
 
@@ -492,7 +593,7 @@ public class ApiController {
                         b.paymentStatus,
                         b.contactName,
                         b.phone,
-                        emails.get(b.accountId),
+                        Objects.toString(emails.get(b.accountId),b.contactEmail),
                         b.requestKey.startsWith("sample-"),
                         b.createdAt));
   }
@@ -500,16 +601,26 @@ public class ApiController {
   @PostMapping("/admin/bookings/{id}/manual-payments")
   public BookingView manual(
       @PathVariable Long id, @Valid @RequestBody PaymentInput input, Principal p) {
-    return BookingView.of(booking.pay(id, p.getName(), input, true));
+    String before = booking.bookings().findById(id).map(b -> b.paymentStatus).orElse(null);
+    var b = booking.pay(id, p.getName(), input, true);
+    if (!b.paymentStatus.equals(before))
+      log.record(p.getName(), "PAYMENT", (b.paymentStatus.equals("SUCCEEDED")
+          ? "Xác nhận đã nhận " + AdminLog.money(b.total) + " cho đơn " : "Ghi nhận thanh toán thất bại cho đơn ") + b.reference,
+          "/admin/bookings/" + id);
+    return BookingView.of(b);
   }
 
   @PostMapping("/admin/bookings/{id}/refund-confirmations")
   public BookingView refund(@PathVariable Long id, Principal p) {
-    return BookingView.of(booking.refund(id, p.getName()));
+    var b = booking.refund(id, p.getName());
+    log.record(p.getName(), "PAYMENT", "Ghi nhận đã hoàn " + AdminLog.money(b.total) + " cho đơn " + b.reference, "/admin/bookings/" + id);
+    return BookingView.of(b);
   }
 
   @PostMapping("/admin/bookings/{id}/completions")
   public BookingView complete(@PathVariable Long id, Principal p) {
-    return BookingView.of(booking.complete(id, p.getName()));
+    var b = booking.complete(id, p.getName());
+    log.record(p.getName(), "ORDER", "Hoàn tất đơn " + b.reference, "/admin/bookings/" + id);
+    return BookingView.of(b);
   }
 }

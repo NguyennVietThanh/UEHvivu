@@ -18,6 +18,7 @@ public class DemoData implements CommandLineRunner {
   private final ComponentRepository parts;
   private final StockRepository stocks;
   private final RoomRateRepository rates;
+  private final ItineraryRepository itineraries;
   private final PasswordEncoder encoder;
 
   @Value("${app.seed}")
@@ -33,6 +34,7 @@ public class DemoData implements CommandLineRunner {
       ComponentRepository p,
       StockRepository s,
       RoomRateRepository rr,
+      ItineraryRepository i,
       PasswordEncoder e) {
     accounts = a;
     offers = o;
@@ -40,6 +42,7 @@ public class DemoData implements CommandLineRunner {
     parts = p;
     stocks = s;
     rates = rr;
+    itineraries = i;
     encoder = e;
   }
 
@@ -170,44 +173,100 @@ public class DemoData implements CommandLineRunner {
             base,
             nights,
             8);
+    completeCombo(combo, dest, name, nights);
     part(combo, tour, 0, 1);
     part(combo, out, 0, 1);
     part(combo, back, nights, 1);
     part(combo, room, 0, nights);
-    Offer t =
-        offer(
-            dest,
-            "Một ngày khám phá " + name,
-            "TOUR",
-            "Trải nghiệm địa phương · Theo khách",
-            desc + " Tour trải nghiệm một ngày, không bao gồm phòng và xe liên tỉnh.",
-            base - 300000,
-            0,
-            0);
-    part(t, tour, 0, 1);
-    Offer b =
-        offer(
-            dest,
-            dest.equals("phuquoc") ? "Xe đưa đón tại Phú Quốc" : "TP.HCM → " + name,
-            "BUS",
-            "Một chiều · Theo ghế",
-            "Chuyến xe dự kiến. Lịch, nhà vận hành và điểm đón sẽ được xác nhận khi triển khai thực"
-                + " tế. Không bao gồm lượt về.",
-            150000,
-            0,
-            0);
-    part(b, out, 0, 1);
-    Offer r =
-        offer(
-            dest,
-            "Một đêm an yên tại " + name,
-            "ROOM",
-            "Phòng đôi · 2 khách / phòng · Chọn số đêm",
-            "Phòng đôi tiêu chuẩn tại cơ sở lưu trú dự kiến. Giá mỗi phòng mỗi đêm; nhận phòng"
-                + " 14:00 và trả phòng 12:00 hôm sau.",
-            nightly,
-            1,
-            0);
-    part(r, room, 0, 1);
+    if (!offers.existsByKindAndDestination("TOUR", dest)) {
+      Offer t =
+          offer(
+              dest,
+              "Một ngày khám phá " + name,
+              "TOUR",
+              "Trải nghiệm địa phương · Theo khách",
+              desc + " Tour trải nghiệm một ngày, không bao gồm phòng và xe liên tỉnh.",
+              base - 300000,
+              0,
+              0);
+      part(t, tour, 0, 1);
+    }
+    // V20 already supplies independently bookable BUS and ROOM offers. Keep these guards so a
+    // brand-new database does not get duplicates when the optional demo combo seed runs later.
+    if (!offers.existsByKindAndDestination("BUS", dest)) {
+      Offer b =
+          offer(
+              dest,
+              dest.equals("phuquoc") ? "Xe đưa đón tại Phú Quốc" : "TP.HCM → " + name,
+              "BUS",
+              "Một chiều · Theo ghế",
+              "Chuyến xe dự kiến. Lịch, nhà vận hành và điểm đón sẽ được xác nhận khi triển khai thực tế. Không bao gồm lượt về.",
+              150000,
+              0,
+              0);
+      part(b, out, 0, 1);
+    }
+    if (!offers.existsByKindAndDestination("ROOM", dest)) {
+      Offer r =
+          offer(
+              dest,
+              "Một đêm an yên tại " + name,
+              "ROOM",
+              "Phòng đôi · 2 khách / phòng · Chọn số đêm",
+              "Phòng đôi tiêu chuẩn tại cơ sở lưu trú dự kiến. Giá mỗi phòng mỗi đêm; nhận phòng 14:00 và trả phòng 12:00 hôm sau.",
+              nightly,
+              1,
+              0);
+      part(r, room, 0, 1);
+    }
+  }
+
+  /** Demo combos are inserted after Flyway, so keep their customer-facing details complete here. */
+  private void completeCombo(Offer combo, String dest, String name, int nights) {
+    combo.departure = dest.equals("phuquoc") ? "Phú Quốc" : "TP. Hồ Chí Minh";
+    combo.transport =
+        dest.equals("phuquoc")
+            ? "Xe đưa đón tại đảo"
+            : (dest.equals("vungtau") ? "Xe du lịch" : "Xe giường nằm");
+    combo.badge = dest.equals("vungtau") ? "Tiết kiệm" : (dest.equals("phuquoc") ? "Hot deal" : "Bán chạy");
+    combo.highlights =
+        switch (dest) {
+          case "dalat" -> "Săn mây Cầu Đất lúc bình minh\nDạo rừng thông và đồi chè\nCà phê giữa cao nguyên";
+          case "phuquoc" -> "Bờ biển trong xanh phía nam đảo\nLàng chài và hải sản tươi\nHoàng hôn Phú Quốc";
+          default -> "Đi bộ ven biển Bãi Sau\nNgọn hải đăng Vũng Tàu\nCuối tuần gần thành phố";
+        };
+    combo.includes =
+        "Xe đưa đón theo hành trình\nTour trải nghiệm tại "
+            + name
+            + "\nPhòng đôi theo số đêm của gói";
+    combo.excludes = "Các bữa ăn ngoài chương trình\nChi phí cá nhân\nDịch vụ không nêu trong phần bao gồm";
+    combo.operatorName = "UEHvivu và đối tác vận chuyển địa phương";
+    combo.pickupPoint =
+        switch (dest) {
+          case "dalat" -> "Bến xe Miền Đông mới · TP. Hồ Chí Minh";
+          case "phuquoc" -> "Sân bay hoặc bến tàu Phú Quốc · Xác nhận theo lịch đến";
+          default -> "Nhà Văn hóa Thanh Niên · TP. Hồ Chí Minh";
+        };
+    combo.dropoffPoint = "Khách sạn trong gói · Trung tâm " + name;
+    combo.departureTime = dest.equals("dalat") ? "22:00" : (dest.equals("phuquoc") ? "08:00" : "06:00");
+    combo.arrivalTime = dest.equals("dalat") ? "05:30" : (dest.equals("phuquoc") ? "09:00" : "08:30");
+    combo.baggagePolicy =
+        "Mỗi khách 01 kiện hành lý tối đa 20 kg và 01 hành lý xách tay. Hành lý quá khổ cần báo trước cho CSKH.";
+    offers.save(combo);
+
+    addDay(combo.id, 1, combo.departure + " – " + name, "", "Đón khách tại điểm hẹn, di chuyển đến " + name + " và nhận phòng theo chương trình.");
+    for (int day = 2; day <= nights; day++)
+      addDay(combo.id, day, "Khám phá " + name, "Sáng", "Tự do tham quan hoặc sử dụng chương trình trải nghiệm trong gói.");
+    addDay(combo.id, nights + 1, name + " – " + combo.departure, "Sáng", "Trả phòng và xe đưa khách về điểm hẹn ban đầu.");
+  }
+
+  private void addDay(Long offerId, int dayNo, String title, String meals, String body) {
+    ItineraryDay day = new ItineraryDay();
+    day.offerId = offerId;
+    day.dayNo = dayNo;
+    day.title = title;
+    day.meals = meals;
+    day.body = body;
+    itineraries.save(day);
   }
 }

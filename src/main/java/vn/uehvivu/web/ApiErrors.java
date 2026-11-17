@@ -13,7 +13,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 import vn.uehvivu.service.Problem;
 
-@RestControllerAdvice(assignableTypes = {ApiController.class, OfferImageController.class, ChatController.class, ReviewController.class, BookingNoteController.class, AdminCustomerController.class})
+@RestControllerAdvice(assignableTypes = {ApiController.class, OfferImageController.class, ChatController.class, ReviewController.class, BookingNoteController.class, AdminCustomerController.class, StaffController.class})
 public class ApiErrors {
   private static final Logger log = LoggerFactory.getLogger(ApiErrors.class);
   private static final Map<String, String> FIELD_LABELS =

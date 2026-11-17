@@ -14,7 +14,8 @@ import vn.uehvivu.service.Problem;
 public class ChatController {
  private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(ChatController.class);
  private final JdbcTemplate db;
- public ChatController(JdbcTemplate db){this.db=db;}
+ private final vn.uehvivu.service.AdminLog adminLog;
+ public ChatController(JdbcTemplate db,vn.uehvivu.service.AdminLog adminLog){this.db=db;this.adminLog=adminLog;}
  public record MessageInput(@NotBlank @Size(max=2000) String body,@NotNull UUID requestKey){}
  public record Message(long id,String body,boolean fromAdmin,String createdAt){}
  public record ThreadInfo(String email,String lastAt,int waiting){}
@@ -67,6 +68,7 @@ public class ChatController {
   int deleted=db.update("DELETE FROM chat_messages WHERE customer_email=?",email);
   db.update("DELETE FROM chat_clears WHERE customer_email=?",email);
   log.info("Admin {} deleted the chat with {} ({} messages)",p.getName(),email,deleted);
+  if(deleted>0)adminLog.record(p.getName(),"CHAT","Xóa vĩnh viễn cuộc trò chuyện với "+email+" ("+deleted+" tin nhắn)",null);
   return Map.of("deleted",deleted);
  }
  @PostMapping("/account/chat")

@@ -6,21 +6,14 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.*;
 import java.util.*;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.*;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.session.SessionInformation;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Customer accounts for staff: who they are, what they booked, and locking an account. Sample orders are not counted. */
 @Service
 public class AdminCustomerService {
-  private static final Logger log = LoggerFactory.getLogger(AdminCustomerService.class);
-
   public record Customer(
       long id, String email, String fullName, String phone, boolean locked, long orders, BigDecimal spent,
       LocalDateTime lastOrderAt) {}
@@ -40,11 +33,13 @@ public class AdminCustomerService {
           + " (SELECT MAX(b.created_at) FROM bookings b WHERE b.account_id=a.id AND b.request_key NOT LIKE 'sample-%')";
 
   private final JdbcTemplate db;
-  private final SessionRegistry sessions;
+  private final SignedInSessions sessions;
+  private final AdminLog log;
 
-  public AdminCustomerService(JdbcTemplate db, SessionRegistry sessions) {
+  public AdminCustomerService(JdbcTemplate db, SignedInSessions sessions, AdminLog log) {
     this.db = db;
     this.sessions = sessions;
+    this.log = log;
   }
 
   private static LocalDateTime time(Timestamp t) {
@@ -100,15 +95,13 @@ public class AdminCustomerService {
   /** Locks or unlocks a customer account; locking also ends the customer's open sessions. Staff accounts are refused. */
   @Transactional
   public void setLocked(long id, boolean locked, String actor) {
-    var emails = db.queryForList("SELECT email FROM accounts WHERE id=?", String.class, id);
-    if (emails.isEmpty()) throw new Problem(404, "Không tìm thấy khách hàng.");
+    var found = db.queryForList("SELECT email, full_name FROM accounts WHERE id=?", id);
+    if (found.isEmpty()) throw new Problem(404, "Không tìm thấy khách hàng.");
     if (db.update("UPDATE accounts SET locked=? WHERE id=? AND role='CUSTOMER'", locked, id) == 0)
-      throw new Problem(409, "Không thể khóa tài khoản quản trị.");
-    String email = emails.getFirst();
-    if (locked)
-      for (Object principal : sessions.getAllPrincipals())
-        if (principal instanceof UserDetails user && user.getUsername().equals(email))
-          sessions.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
-    log.info("Admin {} {} customer account {}", actor, locked ? "locked" : "unlocked", email);
+      throw new Problem(409, "Không thể khóa tài khoản nhân viên ở đây. Hãy dùng trang Nhân viên.");
+    String email = (String) found.getFirst().get("email"), name = (String) found.getFirst().get("full_name");
+    if (locked) sessions.endAll(email);
+    log.record(actor, "CUSTOMER", (locked ? "Khóa" : "Mở khóa") + " tài khoản khách " + name + " (" + email + ")",
+        "/admin/customers/" + id);
   }
 }

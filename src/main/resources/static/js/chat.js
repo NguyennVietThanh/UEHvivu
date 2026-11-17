@@ -1,7 +1,7 @@
 'use strict';
 window.addEventListener('DOMContentLoaded',()=>{
  const host=document.querySelector('.floating-support');if(!host)return;
- const admin=!!document.querySelector('meta[name="chat-admin"]'),authenticated=!!document.querySelector('meta[name="chat-authenticated"]');
+ const admin=!!document.querySelector('meta[name="chat-admin"]'),canDelete=!!document.querySelector('meta[name="chat-can-delete"]'),authenticated=!!document.querySelector('meta[name="chat-authenticated"]');
  const launcher=document.createElement('button');launcher.type='button';launcher.className='floating-support-control floating-support-chat';launcher.setAttribute('aria-label',admin?'Hộp thư CSKH':'Chat với UEHvivu');launcher.setAttribute('aria-expanded','false');launcher.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11a9 9 0 0 1-9 9H4l-3 2 1-7a9 9 0 1 1 19-4Z"/><path d="M7 10h10M7 14h6"/></svg>';host.append(launcher);
  const panel=document.createElement('section');panel.className='ueh-chat';panel.hidden=true;panel.id='ueh-chat';panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Chat CSKH UEHvivu');launcher.setAttribute('aria-controls',panel.id);
  panel.innerHTML='<header><span class="ueh-chat-avatar" aria-hidden="true">✦</span><div class="ueh-chat-heading"><span class="ueh-chat-eyebrow">ĐỒNG HÀNH CÙNG BẠN</span><strong>UEHvivu Care</strong><small>Để mỗi chuyến đi thêm trọn vẹn</small></div><button type="button" class="ueh-chat-close" aria-label="Đóng chat">×</button></header><div class="ueh-chat-info">Tin nhắn được lưu · CSKH phản hồi khi có thể</div>';
@@ -33,7 +33,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   catch(e){status.textContent=e.message;}
   finally{deleting=false;if(select)select.disabled=false;controls();(admin?select:input).focus();await refresh();}
  };
- const controls=()=>{send.disabled=sending||deleting||(admin&&!customer);remove.hidden=!(admin?customer:last);remove.disabled=sending||deleting;};
+ const controls=()=>{send.disabled=sending||deleting||(admin&&!customer);remove.hidden=!(admin?customer&&canDelete:last);remove.disabled=sending||deleting;};
  const endpoint=()=>admin?'/admin/chat/messages?email='+encodeURIComponent(customer):'/account/chat';
  const query=(path,name,value)=>path+(path.includes('?')?'&':'?')+name+'='+value;
  function draw(rows,prepend=false){const fragment=document.createDocumentFragment();for(const row of rows){const item=document.createElement('div');item.className='ueh-chat-message'+(row.fromAdmin===admin?' mine':'');item.textContent=row.body;const time=document.createElement('small');time.textContent=(row.fromAdmin?'CSKH':admin?'Khách hàng':'Bạn')+' · '+new Date(row.createdAt).toLocaleString('vi-VN');item.append(time);fragment.append(item);}if(prepend){const height=list.scrollHeight;list.prepend(fragment);list.scrollTop+=list.scrollHeight-height;}else{const near=list.scrollHeight-list.scrollTop-list.clientHeight<80;list.append(fragment);if(near||!loaded)list.scrollTop=list.scrollHeight;}if(rows.length){first=first?Math.min(first,rows[0].id):rows[0].id;last=Math.max(last,rows[rows.length-1].id);}}

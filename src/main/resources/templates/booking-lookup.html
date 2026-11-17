@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Tra cứu đơn hàng')}"></head>
+<body>
+<header th:replace="~{fragments :: nav}"></header>
+<main class="container section auth-layout">
+  <div class="auth-image">
+    <img src="/images/dalat.jpg" alt="Phong cảnh du lịch Việt Nam">
+    <div><span class="eyebrow light">ĐỒNG HÀNH CÙNG UEHVIVU</span><h1>Hành trình của bạn.<br>Luôn trong tầm tay.</h1></div>
+  </div>
+  <div class="auth-panel">
+    <span class="eyebrow">TRA CỨU ĐƠN KHÁCH VÃNG LAI</span>
+    <h2>Xem trạng thái chuyến đi.</h2>
+    <p>Nhập mã đơn, số điện thoại và mã truy cập đã hiển thị khi đặt. Thông tin cá nhân sẽ được che bớt.</p>
+    <p class="notice error" th:if="${lookupError}" th:text="${lookupError}"></p>
+    <form action="/booking-lookup" method="post">
+      <label>Mã đơn<input name="reference" th:value="${reference}" required maxlength="19" pattern="UV-[A-Fa-f0-9]{16}" placeholder="UV-0123456789ABCDEF" autocomplete="off"></label>
+      <label>Số điện thoại<input type="tel" name="phone" required maxlength="25" autocomplete="tel"></label>
+      <label>Mã truy cập<input name="accessCode" th:value="${accessCode}" maxlength="8" pattern="[A-Za-z2-9]{8}" placeholder="8 ký tự" autocomplete="off"></label>
+      <p class="fine-print">Đơn khách vãng lai được tạo trước bản cập nhật này có thể để trống mã truy cập.</p>
+      <button class="btn full">Tra cứu đơn hàng <svg class="ui-icon" aria-hidden="true"><use href="/images/icons.svg#search"></use></svg></button>
+    </form>
+    <p class="fine-print">Đã có tài khoản? <a href="/login">Đăng nhập để xem các chuyến đi</a>.</p>
+  </div>
+</main>
+<footer th:replace="~{fragments :: footer}"></footer>
+</body></html>

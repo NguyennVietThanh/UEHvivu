@@ -17,8 +17,18 @@ public class Booking {
   @Column(nullable = false, unique = true, length = 80)
   public String requestKey;
 
-  @Column(nullable = false)
+  @Column
   public Long accountId;
+
+  @Column(nullable = false, length = 254)
+  public String contactEmail;
+
+  @Column(length = 100)
+  public String guestAccessHash;
+
+  /** Plain guest code exists only during checkout and is never persisted. */
+  @Transient
+  public String guestAccessCode;
 
   @Column(nullable = false)
   public Long offerId;

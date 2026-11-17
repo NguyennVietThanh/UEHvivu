@@ -2,6 +2,7 @@ package vn.uehvivu.service;
 
 import java.time.*;
 import java.util.*;
+import java.security.SecureRandom;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -20,13 +21,22 @@ public class BookingService {
   @Transactional
   public Booking reportTransfer(Long id,String email){
     var b=bookings.lock(id).orElseThrow(()->new Problem(404,"Không có đơn"));
-    authorize(b,email);
+    authorize(b,email,true);
+    return reportTransfer(b,email);
+  }
+  @Transactional
+  public Booking reportTransferGuest(Long id){
+    var b=bookings.lock(id).orElseThrow(()->new Problem(404,"Không có đơn"));
+    if(b.accountId!=null)throw new Problem(404,"Không tìm thấy đơn");
+    return reportTransfer(b,b.contactEmail);
+  }
+  private Booking reportTransfer(Booking b,String actor){
     if(!bankTransfer.ready())throw new Problem(409,"Chưa cấu hình tài khoản nhận tiền.");
     if(!b.status.equals("PENDING_PAYMENT") || !b.expiresAt.isAfter(now()))
       throw new Problem(409,"Đơn không còn trong thời gian thanh toán. Nếu đã chuyển tiền, hãy liên hệ hỗ trợ để đối soát.");
     if(b.paymentStatus.equals("AWAITING_REVIEW"))return b;
     b.paymentStatus="AWAITING_REVIEW";
-    history(b,email,"Khách báo đã chuyển khoản; chờ admin kiểm tra giao dịch thực tế. Chưa xác nhận nhận tiền.");
+    history(b,actor,"Khách báo đã chuyển khoản; chờ admin kiểm tra giao dịch thực tế. Chưa xác nhận nhận tiền.");
     return bookings.save(b);
   }
   @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
@@ -38,6 +48,9 @@ public class BookingService {
   private final CatalogService catalog;
   private final BookingItemRepository items;
   private final BookingTravelerRepository travelers;
+  private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+  private static final SecureRandom GUEST_RANDOM = new SecureRandom();
+  private static final char[] GUEST_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
 
   public List<BookingItem> items(Long id) {
     return items.findByBookingIdOrderByIdAsc(id);
@@ -57,9 +70,11 @@ public class BookingService {
       AccountRepository u,
       CatalogService c,
       BookingItemRepository items,
-      BookingTravelerRepository travelers) {
+      BookingTravelerRepository travelers,
+      org.springframework.security.crypto.password.PasswordEncoder passwordEncoder) {
     this.items = items;
     this.travelers = travelers;
+    this.passwordEncoder = passwordEncoder;
     bookings = b;
     allocations = a;
     payments = p;
@@ -126,7 +141,8 @@ public class BookingService {
 
   public Map<Long, String> emails(Collection<Long> accountIds) {
     var result = new HashMap<Long, String>();
-    accounts.findAllById(accountIds).forEach(a -> result.put(a.id, a.email));
+    accounts.findAllById(accountIds.stream().filter(Objects::nonNull).distinct().toList())
+        .forEach(a -> result.put(a.id, a.email));
     return result;
   }
 
@@ -136,14 +152,15 @@ public class BookingService {
 
   public Booking owned(Long id, String email) {
     Booking b = bookings.findById(id).orElseThrow(() -> new Problem(404, "Không tìm thấy đơn"));
-    authorize(b, email);
+    authorize(b, email, false);
     return b;
   }
 
-  private void authorize(Booking b, String email) {
+  /** The owner and administrators may see and change a booking; customer-care staff may only see it. */
+  private void authorize(Booking b, String email, boolean change) {
     var a = account(email);
-    if (!b.accountId.equals(a.id) && !a.role.equals("ADMIN"))
-      throw new Problem(404, "Không tìm thấy đơn");
+    boolean allowed = Objects.equals(b.accountId,a.id) || a.role.equals("ADMIN") || (!change && a.role.equals("STAFF"));
+    if (!allowed) throw new Problem(404, "Không tìm thấy đơn");
   }
 
   @Transactional
@@ -162,7 +179,8 @@ public class BookingService {
             in.contactName(),
             in.phone(),
             in.requestKey(),
-            in.travelers()),
+            in.travelers(),
+            in.email()),
         email);
   }
 
@@ -170,11 +188,13 @@ public class BookingService {
   public Booking createCart(CartInput in, String email) {
     if (in.items() == null || in.items().isEmpty() || in.items().size() > 10)
       throw new Problem(400, "Giỏ phải có từ 1 đến 10 dịch vụ");
-    var user = account(email);
-    String key = user.id + ":" + in.requestKey();
-    // Lock the account for idempotency even when retry payloads have different offer IDs.
-    var lockedUser =
-        em.find(Account.class, user.id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+    Account user=email==null?null:account(email);
+    String contactEmail=user==null?Objects.toString(in.email(),"").trim().toLowerCase(Locale.ROOT):user.email;
+    if(user==null && (contactEmail.isBlank() || contactEmail.length()>254 || !contactEmail.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")))
+      throw new Problem(400,"Vui lòng nhập email hợp lệ để nhận và tra cứu đơn");
+    String key = (user==null?"guest:":user.id+":") + in.requestKey();
+    // Lock signed-in accounts for idempotency even when retries contain different offer IDs.
+    if(user!=null)em.find(Account.class,user.id,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
     var existing = bookings.findByRequestKey(key);
     if (existing.isPresent()) return existing.get();
     checkTravelers(in);
@@ -211,7 +231,12 @@ public class BookingService {
     b.reference =
         "UV-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase();
     b.requestKey = key;
-    b.accountId = user.id;
+    b.accountId = user==null?null:user.id;
+    b.contactEmail = contactEmail;
+    if(user==null){
+      b.guestAccessCode=newGuestAccessCode();
+      b.guestAccessHash=passwordEncoder.encode(b.guestAccessCode);
+    }
     b.offerId = selectedOffers.getFirst().id;
     b.offerTitle =
         in.items().size() == 1
@@ -281,9 +306,55 @@ public class BookingService {
       allocations.save(a);
     }
     history(
-        b, email, "Tạo đơn " + in.items().size() + " dịch vụ, giữ chỗ " + holdMinutes + " phút");
+        b, contactEmail, "Tạo đơn " + in.items().size() + " dịch vụ, giữ chỗ " + holdMinutes + " phút");
     return b;
   }
+
+  public Booking guestLookup(String reference,String phone,String accessCode){
+    String ref=Objects.toString(reference,"").trim().toUpperCase(Locale.ROOT);
+    String digits=phoneDigits(phone);
+    if(!ref.matches("UV-[A-F0-9]{16}") || digits.length()<9)
+      throw new Problem(404,"Không tìm thấy đơn phù hợp");
+    var b=bookings.findByReferenceIgnoreCase(ref).orElseThrow(()->new Problem(404,"Không tìm thấy đơn phù hợp"));
+    if(b.accountId!=null || !phoneDigits(b.phone).equals(digits))throw new Problem(404,"Không tìm thấy đơn phù hợp");
+    String code=Objects.toString(accessCode,"").trim().toUpperCase(Locale.ROOT);
+    if(b.guestAccessHash!=null && !passwordEncoder.matches(code,b.guestAccessHash))
+      throw new Problem(404,"Không tìm thấy đơn phù hợp");
+    b.guestAccessCode=code;
+    return b;
+  }
+
+  private static String newGuestAccessCode(){
+    var code=new StringBuilder(8);
+    for(int i=0;i<8;i++)code.append(GUEST_ALPHABET[GUEST_RANDOM.nextInt(GUEST_ALPHABET.length)]);
+    return code.toString();
+  }
+
+  /** Links only guest orders already verified in this browser and owned by the same email. */
+  @Transactional
+  public Set<Long> claimVerifiedGuests(String email,Collection<Long> verifiedIds){
+    if(verifiedIds==null||verifiedIds.isEmpty())return Set.of();
+    var owner=account(email);
+    var claimed=new HashSet<Long>();
+    for(Long id:verifiedIds){
+      var b=bookings.lock(id).orElse(null);
+      if(b!=null && b.accountId==null && b.contactEmail.equalsIgnoreCase(owner.email)){
+        b.accountId=owner.id;
+        bookings.save(b);
+        history(b,owner.email,"Đã liên kết đơn khách vãng lai vào tài khoản sau khi xác minh");
+        claimed.add(id);
+      }
+    }
+    return claimed;
+  }
+
+  public Booking guest(Long id){
+    var b=bookings.findById(id).orElseThrow(()->new Problem(404,"Không tìm thấy đơn"));
+    if(b.accountId!=null)throw new Problem(404,"Không tìm thấy đơn");
+    return b;
+  }
+
+  private static String phoneDigits(String value){return Objects.toString(value,"").replaceAll("\\D","");}
 
   /**
    * The traveler list is the whole group: it must hold exactly as many adults, children and
@@ -320,7 +391,7 @@ public class BookingService {
   @Transactional
   public List<BookingTraveler> updateTravelers(Long id,String email,List<TravelerInput> list){
     var b=bookings.lock(id).orElseThrow(()->new Problem(404,"Không có đơn"));
-    authorize(b,email);
+    authorize(b,email,true);
     if(!Set.of("PENDING_PAYMENT","CONFIRMED").contains(b.status) || !b.startDate.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))) || (b.status.equals("PENDING_PAYMENT")&&!b.expiresAt.isAfter(now())))
       throw new Problem(409,"Đơn không còn cho phép sửa hành khách. Vui lòng liên hệ hỗ trợ.");
     var lines=items(id);
@@ -364,7 +435,18 @@ public class BookingService {
   @Transactional
   public Booking cancel(Long id, String email) {
     var b = bookings.lock(id).orElseThrow(() -> new Problem(404, "Không có đơn"));
-    authorize(b, email);
+    authorize(b, email, true);
+    return cancel(b,email);
+  }
+
+  @Transactional
+  public Booking cancelGuest(Long id){
+    var b=bookings.lock(id).orElseThrow(()->new Problem(404,"Không có đơn"));
+    if(b.accountId!=null)throw new Problem(404,"Không tìm thấy đơn");
+    return cancel(b,b.contactEmail);
+  }
+
+  private Booking cancel(Booking b,String actor){
     if (b.status.equals("CANCELLED") || b.status.equals("EXPIRED")) return b;
     if (b.status.equals("COMPLETED")
         || !b.startDate.isAfter(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"))))
@@ -372,7 +454,7 @@ public class BookingService {
     release(b);
     b.status = "CANCELLED";
     if (b.paymentStatus.equals("SUCCEEDED")) b.paymentStatus = "REFUND_REQUESTED";
-    history(b, email, "Hủy đơn; hoàn tiền nếu có cần đối soát");
+    history(b, actor, "Hủy đơn; hoàn tiền nếu có cần đối soát");
     return bookings.save(b);
   }
 
@@ -392,7 +474,7 @@ public class BookingService {
     if (!manual && !demoPayments)
       throw new Problem(409, "Thanh toán mô phỏng không được bật ở môi trường này");
     var b = bookings.lock(id).orElseThrow(() -> new Problem(404, "Không có đơn"));
-    authorize(b, email);
+    authorize(b, email, true);
     if (manual && !account(email).role.equals("ADMIN")) throw new Problem(403, "Không có quyền");
     String event = b.id + ":" + input.eventKey();
     if (payments.findByEventKey(event).isPresent()) return b;

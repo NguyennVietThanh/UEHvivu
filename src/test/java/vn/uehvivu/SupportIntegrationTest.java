@@ -15,10 +15,26 @@ import static org.hamcrest.Matchers.*;
 class SupportIntegrationTest {
  @Autowired MockMvc mvc;
  @Autowired JdbcTemplate db;
+ @Test void vehicleAndRoomGalleriesUseFiveRelatedServicePhotos() throws Exception {
+  Long busId=db.queryForObject("SELECT MIN(id) FROM offers WHERE kind='BUS' AND image_key NOT LIKE 'upload%'",Long.class);
+  Long roomId=db.queryForObject("SELECT MIN(id) FROM offers WHERE kind='ROOM' AND image_key NOT LIKE 'upload%'",Long.class);
+  mvc.perform(get("/api/v1/offers/"+busId+"/images"))
+    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5))
+    .andExpect(jsonPath("$[0].url").value("/images/service-bus.jpg"))
+    .andExpect(jsonPath("$[1].url").value("/images/service-bus-2.jpg"))
+    .andExpect(jsonPath("$[4].url").value("/images/service-bus-5.jpg"))
+    .andExpect(jsonPath("$[?(@.url =~ /.*destinations.*/)]").isEmpty());
+  mvc.perform(get("/api/v1/offers/"+roomId+"/images"))
+    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5))
+    .andExpect(jsonPath("$[0].url").value("/images/service-room.jpg"))
+    .andExpect(jsonPath("$[1].url").value("/images/service-room-2.jpg"))
+    .andExpect(jsonPath("$[4].url").value("/images/service-room-5.jpg"))
+    .andExpect(jsonPath("$[?(@.url =~ /.*destinations.*/)]").isEmpty());
+ }
  @Test void destinationGalleryAndUploadedCollectionStaySeparate() throws Exception {
-  Long id=db.queryForObject("SELECT MAX(id) FROM offers WHERE destination='hagiang'",Long.class);
-  // The stock cover is resized from hagiang-4: it carries that photo's credit and the photo is not listed twice.
-  mvc.perform(get("/api/v1/offers/"+id+"/images")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[0].url").value("/images/hagiang.jpg")).andExpect(jsonPath("$[0].source").exists()).andExpect(jsonPath("$[?(@.url=='/images/destinations/hagiang-4.jpg')]").isEmpty()).andExpect(jsonPath("$[0].thumb").value("/images/thumbs/hagiang.jpg")).andExpect(jsonPath("$[1].url").value("/images/destinations/hagiang-2.jpg")).andExpect(jsonPath("$[1].thumb").value("/images/destinations/thumbs/hagiang-2.jpg")).andExpect(jsonPath("$[1].source").exists());
+  Long id=db.queryForObject("SELECT MAX(id) FROM offers WHERE destination='hagiang' AND kind='TOUR'",Long.class);
+  // The stock cover is a card crop; the gallery also includes all four full destination photos.
+  mvc.perform(get("/api/v1/offers/"+id+"/images")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(5)).andExpect(jsonPath("$[0].url").value("/images/hagiang.jpg")).andExpect(jsonPath("$[0].source").exists()).andExpect(jsonPath("$[?(@.url=='/images/destinations/hagiang-4.jpg')]").isNotEmpty()).andExpect(jsonPath("$[0].thumb").value("/images/thumbs/hagiang.jpg")).andExpect(jsonPath("$[1].url").value("/images/destinations/hagiang-2.jpg")).andExpect(jsonPath("$[1].thumb").value("/images/destinations/thumbs/hagiang-2.jpg")).andExpect(jsonPath("$[1].source").exists());
   var bytes=new java.io.ByteArrayOutputStream();
   javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(20,20,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);
   var file=new org.springframework.mock.web.MockMultipartFile("files","photo.png","image/png",bytes.toByteArray());

@@ -414,6 +414,29 @@ public class CatalogService {
     o.highlights = input.highlights() == null ? "" : input.highlights().strip();
     o.includes = input.includes() == null ? "" : input.includes().strip();
     o.excludes = input.excludes() == null ? "" : input.excludes().strip();
+    o.operatorName = input.operatorName() == null ? "" : input.operatorName().trim();
+    o.pickupPoint = input.pickupPoint() == null ? "" : input.pickupPoint().trim();
+    o.dropoffPoint = input.dropoffPoint() == null ? "" : input.dropoffPoint().trim();
+    o.departureTime = input.departureTime() == null ? "" : input.departureTime().trim();
+    o.arrivalTime = input.arrivalTime() == null ? "" : input.arrivalTime().trim();
+    o.baggagePolicy = input.baggagePolicy() == null ? "" : input.baggagePolicy().strip();
+    boolean hasOperationDetails =
+        !(o.operatorName.isBlank()
+            && o.pickupPoint.isBlank()
+            && o.dropoffPoint.isBlank()
+            && o.departureTime.isBlank()
+            && o.arrivalTime.isBlank()
+            && o.baggagePolicy.isBlank());
+    if ((o.kind.equals("BUS") || hasOperationDetails)
+        && (o.operatorName.isBlank()
+            || o.pickupPoint.isBlank()
+            || o.dropoffPoint.isBlank()
+            || o.departureTime.isBlank()
+            || o.arrivalTime.isBlank()
+            || o.baggagePolicy.isBlank()))
+      throw new Problem(
+          400,
+          "Thông tin vận chuyển cần đủ nhà vận hành, điểm đón/trả, giờ đi/đến và hành lý");
     return offers.save(o);
   }
 

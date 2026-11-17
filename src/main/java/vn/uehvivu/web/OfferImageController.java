@@ -14,7 +14,8 @@ import vn.uehvivu.service.Problem;
 public class OfferImageController {
  private final JdbcTemplate db;
  private final PhotoCredits credits;
- public OfferImageController(JdbcTemplate db,PhotoCredits credits){this.db=db;this.credits=credits;}
+ private final vn.uehvivu.service.AdminLog log;
+ public OfferImageController(JdbcTemplate db,PhotoCredits credits,vn.uehvivu.service.AdminLog log){this.db=db;this.credits=credits;this.log=log;}
  private static Map<String,Object> stockPhoto(Map<String,Object> photo,int position,Object url,Object thumb){
   var entry=new java.util.HashMap<String,Object>(photo);
   entry.put("position",position);entry.put("url",url);entry.put("thumb",thumb);
@@ -23,10 +24,12 @@ public class OfferImageController {
  }
  @PostMapping("/api/v1/admin/offers/{id}/images")
  @Transactional(rollbackFor=Exception.class)
- public Map<String,Object> uploadBatch(@PathVariable Long id,@RequestParam("files") java.util.List<MultipartFile> files) throws IOException {
+ public Map<String,Object> uploadBatch(@PathVariable Long id,@RequestParam("files") java.util.List<MultipartFile> files,java.security.Principal p) throws IOException {
   if(files.isEmpty()||files.size()>5)throw new Problem(400,"Chọn từ 1 đến 5 ảnh.");
   for(int i=0;i<files.size();i++)uploadSlot(id,i+1,files.get(i));
   db.update("DELETE FROM offer_gallery WHERE offer_id=? AND position>?",id,files.size());
+  String title=db.queryForList("SELECT title FROM offers WHERE id=?",String.class,id).stream().findFirst().orElse("#"+id);
+  log.record(p.getName(),"CATALOG","Thay ảnh dịch vụ “"+title+"” ("+files.size()+" ảnh)","/offers/"+id);
   return Map.of("count",files.size());
  }
  @PostMapping("/api/v1/admin/offers/{id}/image")
@@ -98,17 +101,30 @@ public class OfferImageController {
  public java.util.List<Map<String,Object>> gallery(@PathVariable Long id){
   var result=new java.util.ArrayList<Map<String,Object>>();
   var imageKey=new String[1];
-  db.query("SELECT kind,image_key FROM offers WHERE id=?",rs->{imageKey[0]=rs.getString(2);result.add(Map.of("position",1,"url",new Display().offerImage(rs.getString(1),imageKey[0]),"thumb",new Display().offerThumb(rs.getString(1),imageKey[0])));},id);
+  var kind=new String[1];
+  db.query("SELECT kind,image_key FROM offers WHERE id=?",rs->{kind[0]=rs.getString(1);imageKey[0]=rs.getString(2);result.add(Map.of("position",1,"url",new Display().offerImage(kind[0],imageKey[0]),"thumb",new Display().offerThumb(kind[0],imageKey[0])));},id);
   if(result.isEmpty())throw new Problem(404,"Không tìm thấy dịch vụ.");
   db.query("SELECT position FROM offer_gallery WHERE offer_id=? ORDER BY position",rs->{int p=rs.getInt(1);result.add(Map.of("position",p,"url","/service-images/"+id+"/"+p,"thumb","/service-images/"+id+"/"+p));},id);
-  // An uploaded collection is authoritative: never mix it with stock destination photos.
+  // An uploaded collection is authoritative: never mix it with any default gallery.
   if(result.size()==1 && !result.getFirst().get("url").toString().startsWith("/service-images/")) {
-   String destination=db.queryForObject("SELECT destination FROM offers WHERE id=?",String.class,id);
-   // The stock cover is a resized copy of one licensed photo: credit it, and do not show that photo twice.
-   Object coverUrl=result.getFirst().get("url");
-   String source=coverUrl.equals("/images/"+imageKey[0]+".jpg")?PhotoCredits.COVER_SOURCES.get(imageKey[0]):null;
-   if(source!=null)credits.byUrl(source).ifPresent(photo->result.set(0,stockPhoto(photo,1,coverUrl,result.getFirst().get("thumb"))));
-   credits.all().stream().filter(photo->destination.equals(photo.get("destination"))&&!photo.get("url").equals(source)).limit(4).forEach(photo->result.add(stockPhoto(photo,((Number)photo.get("position")).intValue(),photo.get("url"),photo.get("url").toString().replace("/images/destinations/","/images/destinations/thumbs/"))));
+   if("BUS".equals(kind[0])||"ROOM".equals(kind[0])) {
+    String slug="BUS".equals(kind[0])?"bus":"room";
+    String label="BUS".equals(kind[0])?"xe":"phòng";
+    for(int position=2;position<=5;position++)result.add(Map.of(
+      "position",position,
+      "url","/images/service-"+slug+"-"+position+".jpg",
+      "thumb","/images/thumbs/service-"+slug+"-"+position+".jpg",
+      "caption","Ảnh minh họa cùng bộ "+label+" của dịch vụ."
+    ));
+   } else {
+    String destination=db.queryForObject("SELECT destination FROM offers WHERE id=?",String.class,id);
+    // Keep five destination-related frames. The cover is a crop of one licensed photo; the original
+    // is also useful in the gallery because it shows the full composition instead of the card crop.
+    Object coverUrl=result.getFirst().get("url");
+    String source=coverUrl.equals("/images/"+imageKey[0]+".jpg")?PhotoCredits.COVER_SOURCES.get(imageKey[0]):null;
+    if(source!=null)credits.byUrl(source).ifPresent(photo->result.set(0,stockPhoto(photo,1,coverUrl,result.getFirst().get("thumb"))));
+    credits.all().stream().filter(photo->destination.equals(photo.get("destination"))).limit(4).forEach(photo->result.add(stockPhoto(photo,((Number)photo.get("position")).intValue(),photo.get("url"),photo.get("url").toString().replace("/images/destinations/","/images/destinations/thumbs/"))));
+   }
   }
   return result;
  }

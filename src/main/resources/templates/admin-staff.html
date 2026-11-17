@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head('Nhân viên')}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
+<main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('staff')}"></nav>
+<div class="admin-content" id="staff-page">
+ <div class="section-heading"><div><h1 class="page-title">Nhân viên</h1><p>Quản trị viên làm được mọi việc. Nhân viên CSKH xem đơn và khách hàng, ghi chú đơn, trả lời chat và yêu cầu hỗ trợ; không sửa giá, lịch bán, dịch vụ, không xác nhận tiền hay hủy đơn.</p></div></div>
+ <div class="staff-grid">
+  <div class="table-wrap"><table class="staff-table"><thead><tr><th>Nhân viên</th><th>Điện thoại</th><th>Vai trò</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+   <tr th:each="s:${members}">
+    <td><b th:text="${s.fullName()}">Tên</b><small th:text="${s.email()}">email</small></td>
+    <td data-label="Điện thoại" th:text="${s.phone() ?: '—'}"></td>
+    <td data-label="Vai trò"><span class="role-tag" th:classappend="${s.role()}" th:text="${s.roleLabel()}">Vai trò</span></td>
+    <td><span class="status" th:classappend="${s.locked()} ? 'CANCELLED' : 'CONFIRMED'" th:text="${s.locked()} ? 'Đã khóa' : 'Hoạt động'"></span></td>
+    <td class="staff-actions">
+     <th:block th:if="${s.email() != #authentication.name}"><button type="button" class="btn outline small" th:attr="data-staff-reset=${s.id()},data-staff-name=${s.fullName()}">Đặt lại mật khẩu</button><button type="button" class="btn small" th:classappend="${s.locked()} ? 'outline' : 'danger'" th:attr="data-staff-lock=${s.id()},data-locked=${!s.locked()},data-staff-name=${s.fullName()}" th:text="${s.locked()} ? 'Mở khóa' : 'Khóa'">Khóa</button></th:block>
+     <small th:unless="${s.email() != #authentication.name}">Tài khoản của bạn · <a href="/account">Đổi mật khẩu</a></small>
+    </td>
+   </tr>
+  </tbody></table></div>
+  <aside>
+   <form id="staff-form" class="panel" autocomplete="off"><h2>Thêm nhân viên</h2>
+    <label>Họ tên<input name="fullName" maxlength="100" required></label>
+    <label>Email đăng nhập<input name="email" type="email" maxlength="160" required></label>
+    <label>Điện thoại (không bắt buộc)<input name="phone" type="tel" maxlength="25"></label>
+    <label>Vai trò<select name="role"><option value="STAFF" selected>Nhân viên CSKH</option><option value="ADMIN">Quản trị viên</option></select></label>
+    <button class="btn full"><svg class="ui-icon" aria-hidden="true"><use href="/images/icons.svg#plus"></use></svg><span>Tạo tài khoản</span></button>
+    <p class="fine-print">Hệ thống tạo mật khẩu tạm và chỉ hiện một lần. Hãy gửi riêng cho nhân viên và nhắc họ đổi mật khẩu ở trang Tài khoản.</p>
+    <p id="staff-message" class="form-message" role="status"></p>
+   </form>
+   <section id="staff-password" class="panel staff-password" hidden aria-live="polite"><h2>Mật khẩu tạm</h2><p id="staff-password-for" class="fine-print"></p><code id="staff-password-value"></code>
+    <div class="staff-password-actions"><button type="button" class="btn outline small" id="staff-password-copy">Sao chép</button><button type="button" class="btn small" id="staff-password-done">Xong</button></div>
+    <p class="fine-print">Mật khẩu này không hiện lại. Nếu bị mất, hãy đặt lại mật khẩu mới.</p></section>
+  </aside>
+ </div>
+</div></div></main></body></html>

@@ -137,9 +137,10 @@ public class ContentService {
   }
 
   @Transactional
-  public void deletePost(Long id) {
-    posts.delete(
-        posts.findById(id).orElseThrow(() -> new Problem(404, "Không tìm thấy bài viết")));
+  public Post deletePost(Long id) {
+    var post = posts.findById(id).orElseThrow(() -> new Problem(404, "Không tìm thấy bài viết"));
+    posts.delete(post);
+    return post;
   }
 
   @Transactional
@@ -156,7 +157,9 @@ public class ContentService {
   }
 
   @Transactional
-  public void deleteFaq(Long id) {
-    faqs.delete(faqs.findById(id).orElseThrow(() -> new Problem(404, "Không tìm thấy câu hỏi")));
+  public Faq deleteFaq(Long id) {
+    var faq = faqs.findById(id).orElseThrow(() -> new Problem(404, "Không tìm thấy câu hỏi"));
+    faqs.delete(faq);
+    return faq;
   }
 }

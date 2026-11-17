@@ -24,6 +24,7 @@ public class PageController {
   private final ContentService content;
   private final PhotoCredits photoCredits;
   private final ReviewService reviews;
+  private final GuestBookingAccess guestAccess;
   private static final Map<String, String> KINDS = Map.of("COMBO", "Combo", "TOUR", "Tour", "BUS", "Xe", "ROOM", "Phòng");
 
   @Value("${app.demo-payments}")
@@ -33,7 +34,7 @@ public class PageController {
 
   public PageController(
       CatalogService c, BookingService b, PasswordEncoder e, AccountService a, ContentService t, PhotoCredits pc,
-      ReviewService r) {
+      ReviewService r,GuestBookingAccess guestAccess) {
     catalog = c;
     booking = b;
     encoder = e;
@@ -41,10 +42,15 @@ public class PageController {
     content = t;
     photoCredits = pc;
     reviews = r;
+    this.guestAccess=guestAccess;
   }
 
   @ModelAttribute
-  public void common(Model m, jakarta.servlet.http.HttpServletRequest request) {
+  public void common(Model m, jakarta.servlet.http.HttpServletRequest request,Principal principal) {
+    if(principal!=null){
+      var claimed=booking.claimVerifiedGuests(principal.getName(),guestAccess.verifiedIds(request.getSession()));
+      guestAccess.revoke(request.getSession(),claimed);
+    }
     m.addAttribute("navPath", request.getRequestURI());
     // Absolute URLs for link previews (Zalo, Facebook); behind the tunnel these follow the forwarded https host.
     m.addAttribute("siteUrl", org.springframework.web.servlet.support.ServletUriComponentsBuilder.fromCurrentContextPath().toUriString());

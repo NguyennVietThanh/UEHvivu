@@ -4,6 +4,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.*;
 import java.nio.charset.StandardCharsets;
 import org.springframework.context.annotation.*;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.*;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -117,8 +118,20 @@ public class SecurityConfig {
       throws Exception {
     http.authorizeHttpRequests(
             a ->
-                a.requestMatchers("/admin/**", "/api/v1/admin/**")
+                // Customer-care staff see orders and customers and answer chat and support; the rest of /admin is for administrators.
+                a.requestMatchers(HttpMethod.GET, "/admin", "/admin/bookings/*", "/admin/customers", "/admin/customers/*",
+                        "/admin/support", "/api/v1/admin/bookings", "/api/v1/admin/chat", "/api/v1/admin/chat/messages",
+                        "/api/v1/admin/chat/state")
+                    .hasAnyRole("ADMIN", "STAFF")
+                    .requestMatchers(HttpMethod.POST, "/admin/support/*/reply", "/api/v1/admin/notes",
+                        "/api/v1/admin/chat/messages")
+                    .hasAnyRole("ADMIN", "STAFF")
+                    .requestMatchers("/admin/**", "/api/v1/admin/**")
                     .hasRole("ADMIN")
+                    .requestMatchers(HttpMethod.POST,"/api/v1/bookings","/api/v1/bookings/cart")
+                    .permitAll()
+                    .requestMatchers("/booking-lookup","/guest/**","/api/v1/guest/**")
+                    .permitAll()
                     .requestMatchers("/bookings/**", "/api/v1/bookings/**", "/account/**", "/api/v1/account/**")
                     .authenticated()
                     .anyRequest()
@@ -139,8 +152,8 @@ public class SecurityConfig {
                                   req.getParameter("next")));
                         })
                     .permitAll())
-        // Unlimited sessions per user, but registered so staff can expire a locked customer's sessions.
-        .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions).expiredUrl("/login?disabled"))
+        // Unlimited sessions per user, but registered so a lock or a password reset can end them.
+        .sessionManagement(s -> s.maximumSessions(-1).sessionRegistry(sessions).expiredUrl("/login?ended"))
         .logout(l -> l.logoutSuccessUrl("/"))
         .exceptionHandling(
             e ->

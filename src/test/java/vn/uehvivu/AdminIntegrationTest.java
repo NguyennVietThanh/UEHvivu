@@ -113,4 +113,75 @@ class AdminIntegrationTest {
   mvc.perform(get("/api/v1/admin/offers").param("kind","BUS").with(admin)).andExpect(jsonPath("$.items[*].kind",everyItem(is("BUS"))));
   mvc.perform(get("/api/v1/admin/offers").param("kind","SHIP").with(admin)).andExpect(status().isBadRequest());
  }
+ /** Creates a staff account through the admin API and returns its one-time password. */
+ String addStaff(String email,String role) throws Exception {
+  String body=mvc.perform(post("/api/v1/admin/staff").with(admin).with(csrf()).contentType("application/json")
+    .content("{\"fullName\":\"Ngô Thảo Vy\",\"email\":\""+email+"\",\"role\":\""+role+"\"}"))
+   .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+  return body.replaceAll(".*\"password\":\"([^\"]+)\".*","$1");
+ }
+ @Test void customerCareStaffSeeOrdersButCannotTouchMoneyCatalogOrAccounts() throws Exception {
+  String email="cskh-"+java.util.UUID.randomUUID()+"@test.vn",password=addStaff(email,"STAFF");
+  mvc.perform(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin("/login").user(email).password(password))
+   .andExpect(org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated().withRoles("STAFF"));
+  var staff=user(email).roles("STAFF");
+  long id=transferToCheck("cskh-khach-"+java.util.UUID.randomUUID()+"@test.vn");
+  // What customer care needs.
+  mvc.perform(get("/admin").with(staff)).andExpect(status().isOk()).andExpect(content().string(containsString("Nhân viên CSKH")))
+   .andExpect(content().string(not(containsString("id=\"admin-offers\"")))).andExpect(content().string(not(containsString("order-export"))))
+   .andExpect(content().string(not(containsString("/admin/staff"))));
+  mvc.perform(get("/admin/bookings/"+id).with(staff)).andExpect(status().isOk()).andExpect(content().string(not(containsString("data-order-action"))));
+  mvc.perform(get("/api/v1/admin/bookings").with(staff)).andExpect(status().isOk());
+  mvc.perform(get("/admin/customers").with(staff)).andExpect(status().isOk());
+  mvc.perform(get("/admin/support").with(staff)).andExpect(status().isOk());
+  mvc.perform(post("/api/v1/admin/notes").with(staff).with(csrf()).contentType("application/json").content("{\"bookingId\":"+id+",\"body\":\"Đã gọi khách\"}")).andExpect(status().isOk());
+  // What only administrators may do; the server refuses it, not just the page.
+  mvc.perform(get("/api/v1/admin/offers").with(staff)).andExpect(status().isForbidden());
+  mvc.perform(put("/api/v1/admin/stock-ranges").with(staff).with(csrf()).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+  mvc.perform(post("/api/v1/admin/bookings/"+id+"/manual-payments").with(staff).with(csrf()).contentType("application/json")
+    .content("{\"outcome\":\"SUCCESS\",\"eventKey\":\"staff-try-0000000001\"}")).andExpect(status().isForbidden());
+  mvc.perform(get("/admin/exports/bookings.csv").with(staff)).andExpect(status().isForbidden());
+  mvc.perform(get("/admin/staff").with(staff)).andExpect(status().isForbidden());
+  mvc.perform(get("/admin/activity").with(staff)).andExpect(status().isForbidden());
+  mvc.perform(delete("/api/v1/admin/chat/messages").param("email","x@test.vn").with(staff).with(csrf())).andExpect(status().isForbidden());
+  mvc.perform(patch("/api/v1/admin/customers/1").with(staff).with(csrf()).contentType("application/json").content("{\"locked\":true}")).andExpect(status().isForbidden());
+  // Cancelling goes through the customer API, where staff are not owners.
+  mvc.perform(post("/api/v1/bookings/"+id+"/cancellations").with(staff).with(csrf())).andExpect(status().isNotFound());
+  org.junit.jupiter.api.Assertions.assertEquals("PENDING_PAYMENT",db.queryForObject("SELECT status FROM bookings WHERE id=?",String.class,id));
+ }
+ @Test void staffAccountsAreManagedAndEveryChangeIsLogged() throws Exception {
+  String email="nv-"+java.util.UUID.randomUUID()+"@test.vn",first=addStaff(email,"STAFF");
+  long staffId=db.queryForObject("SELECT id FROM accounts WHERE email=?",Long.class,email),adminId=db.queryForObject("SELECT id FROM accounts WHERE email='admin@uehvivu.vn'",Long.class);
+  mvc.perform(post("/api/v1/admin/staff").with(admin).with(csrf()).contentType("application/json")
+    .content("{\"fullName\":\"Trùng\",\"email\":\""+email.toUpperCase()+"\",\"role\":\"STAFF\"}")).andExpect(status().isConflict());
+  mvc.perform(post("/api/v1/admin/staff").with(admin).with(csrf()).contentType("application/json")
+    .content("{\"fullName\":\"Sai vai trò\",\"email\":\"x-"+email+"\",\"role\":\"CUSTOMER\"}")).andExpect(status().isBadRequest());
+  mvc.perform(patch("/api/v1/admin/staff/"+adminId).with(admin).with(csrf()).contentType("application/json").content("{\"locked\":true}")).andExpect(status().isConflict());
+  String second=mvc.perform(post("/api/v1/admin/staff/"+staffId+"/password-resets").with(admin).with(csrf())).andExpect(status().isOk())
+   .andReturn().getResponse().getContentAsString().replaceAll(".*\"password\":\"([^\"]+)\".*","$1");
+  var login=(java.util.function.Function<String,org.springframework.test.web.servlet.RequestBuilder>)pw->org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin("/login").user(email).password(pw);
+  mvc.perform(login.apply(first)).andExpect(redirectedUrl("/login?error"));
+  mvc.perform(login.apply(second)).andExpect(org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.authenticated());
+  mvc.perform(patch("/api/v1/admin/staff/"+staffId).with(admin).with(csrf()).contentType("application/json").content("{\"locked\":true}")).andExpect(status().isOk());
+  mvc.perform(login.apply(second)).andExpect(redirectedUrl("/login?disabled"));
+  mvc.perform(get("/admin/staff").with(admin)).andExpect(status().isOk()).andExpect(content().string(containsString(email)));
+  // Money and schedule changes land in the log with who did them.
+  long booking=transferToCheck("log-khach-"+java.util.UUID.randomUUID()+"@test.vn");
+  String reference=db.queryForObject("SELECT reference FROM bookings WHERE id=?",String.class,booking);
+  mvc.perform(post("/api/v1/admin/bookings/"+booking+"/manual-payments").with(admin).with(csrf()).contentType("application/json")
+    .content("{\"outcome\":\"SUCCESS\",\"eventKey\":\"log-"+java.util.UUID.randomUUID()+"\"}")).andExpect(status().isOk());
+  long resource=db.queryForObject("SELECT MIN(id) FROM resources",Long.class);
+  LocalDate from=LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(200);
+  mvc.perform(put("/api/v1/admin/stock-ranges").with(admin).with(csrf()).contentType("application/json")
+    .content("{\"resourceId\":"+resource+",\"from\":\""+from+"\",\"to\":\""+from.plusDays(1)+"\",\"capacity\":12}")).andExpect(status().isOk());
+  mvc.perform(get("/admin/exports/bookings.csv").param("q",reference).with(admin)).andExpect(status().isOk());
+  // Other tests write to the same log, so read this test's entries from the table and check the page shows the newest.
+  String log=String.join("\n",db.queryForList("SELECT CONCAT(area,': ',summary) FROM admin_actions WHERE actor_email='admin@uehvivu.vn' AND (summary LIKE ? OR summary LIKE ?) ORDER BY id",
+    String.class,"%"+email+"%","%"+reference+"%"))+"\n"+db.queryForObject("SELECT summary FROM admin_actions WHERE area='SCHEDULE' ORDER BY id DESC FETCH FIRST 1 ROWS ONLY",String.class);
+  for(String expected:new String[]{"STAFF: Thêm tài khoản Nhân viên CSKH","STAFF: Đặt lại mật khẩu cho Nhân viên CSKH","STAFF: Khóa tài khoản Nhân viên CSKH",
+    "PAYMENT: Xác nhận đã nhận 2.000.000 ₫ cho đơn "+reference,"EXPORT: Xuất CSV 1 đơn hàng · tìm \""+reference+"\"","Mở lịch 12 chỗ/ngày"})
+   org.junit.jupiter.api.Assertions.assertTrue(log.contains(expected),expected+" missing from:\n"+log);
+  mvc.perform(get("/admin/activity").with(admin)).andExpect(status().isOk()).andExpect(content().string(containsString("Xuất CSV 1 đơn hàng")));
+  mvc.perform(get("/admin/activity").param("area","EXPORT").with(admin)).andExpect(content().string(not(containsString("Mở lịch"))));
+ }
 }

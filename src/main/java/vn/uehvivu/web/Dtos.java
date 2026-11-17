@@ -27,7 +27,13 @@ public class Dtos {
       @NotBlank @Size(max = 100) String contactName,
       @NotBlank @Pattern(regexp = "[+0-9 ()-]{9,25}") String phone,
       @NotBlank @Pattern(regexp = "[a-zA-Z0-9-]{16,64}") String requestKey,
-      @NotNull @Size(max = 40) List<@jakarta.validation.Valid TravelerInput> travelers) {}
+      @NotNull @Size(max = 40) List<@jakarta.validation.Valid TravelerInput> travelers,
+      @Email @Size(max = 254) String email) {
+    public CartInput(List<Selection> items, String contactName, String phone, String requestKey,
+        List<TravelerInput> travelers) {
+      this(items, contactName, phone, requestKey, travelers, null);
+    }
+  }
 
   public record CartQuoteInput(
       @NotEmpty @Size(max = 10) List<@jakarta.validation.Valid Selection> items) {}
@@ -80,7 +86,15 @@ public class Dtos {
       @FutureOrPresent LocalDate endDate,
       @Min(0) @Max(19) int children,
       @Min(0) @Max(10) int infants,
-      @NotNull @Size(max = 40) List<@jakarta.validation.Valid TravelerInput> travelers) {}
+      @NotNull @Size(max = 40) List<@jakarta.validation.Valid TravelerInput> travelers,
+      @Email @Size(max = 254) String email) {
+    public CreateBooking(Long offerId, LocalDate date, int guests, int rooms, String contactName,
+        String phone, String requestKey, LocalDate endDate, int children, int infants,
+        List<TravelerInput> travelers) {
+      this(offerId, date, guests, rooms, contactName, phone, requestKey, endDate, children, infants,
+          travelers, null);
+    }
+  }
 
   public record Quote(
       Long offerId,
@@ -132,7 +146,13 @@ public class Dtos {
       @Size(max = 30) String badge,
       @Size(max = 1000) String highlights,
       @Size(max = 1500) String includes,
-      @Size(max = 1000) String excludes) {
+      @Size(max = 1000) String excludes,
+      @Size(max = 120) String operatorName,
+      @Size(max = 240) String pickupPoint,
+      @Size(max = 240) String dropoffPoint,
+      @Pattern(regexp = "^$|(?:[01]\\d|2[0-3]):[0-5]\\d") String departureTime,
+      @Pattern(regexp = "^$|(?:[01]\\d|2[0-3]):[0-5]\\d") String arrivalTime,
+      @Size(max = 500) String baggagePolicy) {
     public OfferInput(
         String title,
         String kind,
@@ -159,6 +179,12 @@ public class Dtos {
           infantPercent,
           "TP. Hồ Chí Minh",
           "Xe du lịch",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
           "",
           "",
           "",

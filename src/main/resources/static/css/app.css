@@ -222,6 +222,8 @@ input:not([type=checkbox]):focus,select:focus,textarea:focus{outline:2px solid v
 .admin-shell .result-count{font-size:13px;margin:18px 0}.admin-shell .panel{background:#fafcfb;padding:24px}.admin-shell .panel p{font-size:13px}
 .admin-shell .filter-bar{flex-wrap:wrap;gap:16px}.admin-shell .filter-bar label{min-width:160px}.admin-shell .fine-print{text-align:left;font-size:12px!important}
 .admin-shell .field-row{flex-wrap:wrap}.admin-shell .field-row>label{flex:1 1 180px}
+.admin-subform{margin:24px 0;padding:20px;border:1px solid #d9e7df;border-radius:14px;background:#f7fbf8}.admin-subform legend{padding:0 9px;color:var(--green);font-size:13px;font-weight:700}.admin-subform>p{margin-top:0}.operation-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 0}.operation-grid>div{padding:15px 17px;border:1px solid #dfeae3;border-radius:12px;background:#f7fbf8}.operation-grid dt{color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.7px;text-transform:uppercase}.operation-grid dd{margin:6px 0 0;color:var(--ink);font-size:13px;font-weight:600;white-space:pre-line}.operation-note{text-align:left!important;margin-top:14px!important}
+@media(max-width:540px){.operation-grid{grid-template-columns:1fr}}
 @media(max-width:1100px){.admin-main{padding:24px}.admin-workarea{grid-template-columns:185px minmax(0,1fr);gap:18px}.admin-content{padding:20px}.admin-shell .order-filter{grid-template-columns:1fr 1fr}.admin-shell .order-filter .checkbox,.admin-shell .order-filter .actions{grid-column:1/-1}.admin-shell .order-filter .actions{justify-content:flex-start}}
 @media(max-width:800px){.admin-workspace-label{display:none}.admin-topbar{padding:14px 20px;gap:12px}.admin-workarea{grid-template-columns:1fr}.admin-shell .admin-tabs{position:static;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.admin-shell .admin-tabs :is(a,button){justify-content:center;padding:10px 8px}.admin-shell .admin-tabs :is(a,button).active{box-shadow:inset 0 -3px #176c53}.admin-shell .metrics{gap:12px}.admin-shell .metrics>div{padding:16px}.admin-shell .order-table td:nth-child(even){text-align:left}.admin-shell .order-table td{padding:4px 0}.admin-shell .order-table td:first-child b{font-size:16px}}
 @media(max-width:540px){.admin-main{padding:20px 12px}.admin-topbar{flex-wrap:wrap}.admin-topbar-actions{gap:8px}.admin-topbar .brand{font-size:22px}.admin-topbar-actions .btn{padding:8px;font-size:12px}.admin-page-heading .page-title{font-size:27px}.admin-shell .metrics{grid-template-columns:1fr;margin:20px 0}.admin-shell .metrics>div{display:flex;align-items:center;justify-content:space-between;gap:16px}.admin-shell .metrics small{min-height:0}.admin-shell .metrics strong{margin:0;font-size:26px}.admin-shell .admin-tabs{grid-template-columns:1fr 1fr}.admin-shell .admin-tabs :is(a,button){justify-content:flex-start;font-size:13px}.admin-content{padding:16px}.admin-shell .order-filter{padding:14px;grid-template-columns:1fr}.admin-shell .order-filter .checkbox,.admin-shell .order-filter .actions{grid-column:auto}.admin-content .section-heading{gap:14px}.admin-shell .panel{padding:16px}.admin-shell .filter-bar label{min-width:100%}}
@@ -588,3 +590,29 @@ main.container.section:not(#cart-page):not(#order-page):not(.service-detail-page
 @media(max-width:800px){.customer-table thead{display:none}.customer-table tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}.customer-table td{padding:0;border:0}.customer-table td:first-child{grid-column:1/-1;grid-row:1;padding-right:104px}.customer-table td:first-child small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.customer-table td:last-child{grid-column:2;grid-row:1;text-align:right}.customer-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;color:#5f6d64;font-size:12px}.customer-table td.empty-cell{grid-column:1/-1;text-align:center}}
 /* On narrow screens the table scrolls sideways instead of squeezing the service name to one word per line. */
 .admin-items td:first-child{min-width:200px}
+.guest-access-card{display:flex;align-items:center;gap:18px;margin-bottom:22px;background:linear-gradient(120deg,#edf8f3,#f7fbff);border-color:#badccd}.guest-access-card h2,.guest-access-card p{margin:0}.guest-access-card p{flex:1;color:#536a60}.guest-access-code{padding:10px 16px;border:1px dashed #176c53;border-radius:12px;background:#fff;color:#104c3e;font-size:20px;letter-spacing:.12em}.guest-access-card .btn{white-space:nowrap}@media(max-width:760px){.guest-access-card{align-items:stretch;flex-direction:column}.guest-access-code{text-align:center}}
+/* Staff accounts and the action log */
+.staff-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.staff-table td small{display:block;margin-top:2px;color:#5f6d64;font-size:12px;overflow-wrap:anywhere}
+.staff-actions{white-space:nowrap}.staff-actions .btn+.btn{margin-left:6px}
+.role-tag{display:inline-block;padding:3px 10px;border-radius:999px;background:#eef2eb;color:#3c5248;font-size:12px;font-weight:600;white-space:nowrap}.role-tag.ADMIN{background:#e4eefa;color:#2c5577}
+.staff-password code{display:block;margin:8px 0 12px;padding:12px 14px;border-radius:10px;background:#f3f6f2;color:#163c33;font:600 20px/1.3 ui-monospace,Consolas,monospace;letter-spacing:1px;user-select:all;overflow-wrap:anywhere}
+.staff-password-actions{display:flex;gap:8px}
+.activity-filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:4px}.activity-filter label{flex:1 1 220px;margin:0}
+.activity-table td{vertical-align:top}.activity-time{white-space:nowrap;color:#5f6d64}.activity-actor{font-size:13px;overflow-wrap:anywhere}
+.activity-table td:last-child a{color:inherit;text-decoration:underline;text-decoration-color:#b9c9bf;text-underline-offset:3px}
+.area-tag{display:inline-block;padding:3px 10px;border-radius:999px;background:#eef2eb;color:#3c5248;font-size:12px;font-weight:600;white-space:nowrap}
+.area-tag:is(.area-PRICE,.area-PAYMENT){background:#fff1d8;color:#7a5418}.area-tag:is(.area-CUSTOMER,.area-STAFF,.area-EXPORT){background:#e4eefa;color:#2c5577}.area-tag.area-ORDER{background:#ffebe5;color:#93402e}
+@media(max-width:1100px){.staff-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px){
+ .staff-table thead,.activity-table thead{display:none}
+ .staff-table tr,.activity-table tr{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;padding:14px 16px;border-bottom:1px solid var(--line)}
+ .staff-table td,.activity-table td{padding:0;border:0}
+ .staff-table td:first-child{grid-column:1/-1;grid-row:1;padding-right:104px}.staff-table td:nth-child(4){grid-column:2;grid-row:1;text-align:right}
+ .staff-table td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;color:#5f6d64;font-size:12px}
+ .staff-table td.staff-actions{grid-column:1/-1;white-space:normal}
+ .activity-table tr{grid-template-columns:1fr auto;gap:6px 12px}
+ .activity-table td:nth-child(1){grid-column:1;grid-row:1}.activity-table td:nth-child(3){grid-column:2;grid-row:1;text-align:right}
+ .activity-table td:nth-child(4){grid-column:1/-1;grid-row:2}.activity-table td:nth-child(2){grid-column:1/-1;grid-row:3;color:#5f6d64}
+ .staff-table td.empty-cell,.activity-table td.empty-cell{grid-column:1/-1;text-align:center}
+}

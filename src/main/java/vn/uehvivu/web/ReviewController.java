@@ -28,8 +28,8 @@ public class ReviewController {
   }
 
   @PatchMapping("/admin/reviews/{id}")
-  public Map<String, Boolean> visibility(@PathVariable long id, @RequestBody Visibility in) {
-    reviews.setHidden(id, in.hidden());
+  public Map<String, Boolean> visibility(@PathVariable long id, @RequestBody Visibility in, Principal p) {
+    reviews.setHidden(id, in.hidden(), p.getName());
     return Map.of("hidden", in.hidden());
   }
 }

@@ -35,9 +35,11 @@ public class ReviewService {
   public record Slot(long offerId, String title, boolean open, Integer rating, String body) {}
 
   private final JdbcTemplate db;
+  private final AdminLog log;
 
-  public ReviewService(JdbcTemplate db) {
+  public ReviewService(JdbcTemplate db, AdminLog log) {
     this.db = db;
+    this.log = log;
   }
 
   /** A service can be reviewed once it is over: the booking is completed, or confirmed and past its end date. */
@@ -161,8 +163,13 @@ public class ReviewService {
   }
 
   /** Staff hide a review instead of deleting it, so it can be restored. */
-  public void setHidden(long reviewId, boolean hidden) {
-    if (db.update("UPDATE reviews SET hidden=? WHERE id=?", hidden, reviewId) == 0)
+  public void setHidden(long reviewId, boolean hidden, String actor) {
+    var found = db.queryForList(
+        "SELECT r.author_name, r.rating, o.title FROM reviews r JOIN offers o ON o.id=r.offer_id WHERE r.id=?", reviewId);
+    if (found.isEmpty() || db.update("UPDATE reviews SET hidden=? WHERE id=?", hidden, reviewId) == 0)
       throw new Problem(404, "Không tìm thấy đánh giá.");
+    var r = found.getFirst();
+    log.record(actor, "REVIEW", (hidden ? "Ẩn" : "Hiện lại") + " đánh giá " + r.get("rating") + "★ của " + r.get("author_name")
+        + " về “" + r.get("title") + "”", "/admin/reviews");
   }
 }

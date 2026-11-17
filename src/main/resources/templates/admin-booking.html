@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org"><head th:replace="~{fragments :: head(${'Đơn ' + booking.reference})}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
+<!DOCTYPE html><html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"><head th:replace="~{fragments :: head(${'Đơn ' + booking.reference})}"></head><body class="admin-shell"><header th:replace="~{admin-shell :: topbar}"></header>
 <main class="admin-main"><div class="admin-workarea"><nav th:replace="~{admin-shell :: sidebar('orders')}"></nav>
 <div class="admin-content" id="order-page" th:data-booking-id="${booking.id}">
  <div class="breadcrumb"><a href="/admin#orders">Đơn hàng</a><span>/</span><span th:text="${booking.reference}"></span></div>
@@ -14,11 +14,14 @@
    <section class="panel"><h2>Khách hàng</h2><dl class="admin-facts"><div><dt>Người liên hệ</dt><dd th:text="${booking.contactName}"></dd></div><div><dt>Điện thoại</dt><dd><a th:href="'tel:' + ${booking.phone}" th:text="${booking.phone}"></a></dd></div><th:block th:if="${customer != null}"><div><dt>Tài khoản</dt><dd><a th:href="'mailto:' + ${customer.email}" th:text="${customer.email}"></a></dd></div><div><dt>Tên tài khoản</dt><dd th:text="${customer.fullName}"></dd></div></th:block></dl><a class="text-link" th:if="${customer != null}" th:href="@{/admin(q=${customer.email},samples=true)}">Các đơn khác của khách →</a></section>
    <section class="panel admin-actions"><h2>Xử lý đơn</h2><div class="total"><span>Tổng đơn</span><strong th:text="${@display.money(booking.total)}"></strong></div>
     <p th:if="${booking.status=='PENDING_PAYMENT'}" class="fine-print">Giữ chỗ đến <b th:text="${@display.time(booking.expiresAt)}"></b> (giờ Việt Nam).<th:block th:if="${booking.paymentStatus=='AWAITING_REVIEW'}"> Khách đã báo chuyển khoản, hãy đối chiếu sao kê trước khi xác nhận.</th:block></p>
+    <th:block sec:authorize="hasRole('ADMIN')">
     <button th:if="${booking.status=='PENDING_PAYMENT'}" class="btn full" data-order-action="manual-payments">Xác nhận đã nhận tiền</button>
     <button th:if="${booking.paymentStatus=='REFUND_REQUESTED'}" class="btn full" data-order-action="refund-confirmations">Ghi nhận đã hoàn tiền</button>
     <button th:if="${booking.status=='CONFIRMED' and tripOver}" class="btn full" data-order-action="completions">Đánh dấu hoàn tất dịch vụ</button>
     <p th:if="${booking.status=='CONFIRMED' and !tripOver}" class="fine-print">Đánh dấu hoàn tất được sau ngày kết thúc dịch vụ.</p>
     <button th:if="${booking.status=='PENDING_PAYMENT' or booking.status=='CONFIRMED'}" class="btn danger full" data-cancel>Hủy đơn cho khách</button>
+    </th:block>
+    <p sec:authorize="!hasRole('ADMIN')" class="fine-print">Xác nhận tiền, hoàn tiền, hoàn tất và hủy đơn do quản trị viên thực hiện. Hãy ghi chú bên dưới để quản trị viên xử lý.</p>
     <a class="text-link" th:href="@{/bookings/{id}(id=${booking.id})}" target="_blank" rel="noopener">Xem trang khách đang thấy ↗</a>
     <p id="order-message" class="form-message" role="status"></p></section>
    <section class="panel"><h2>Ghi chú nội bộ</h2><p class="fine-print">Chỉ nhân viên thấy, khách không xem được.</p><form id="note-form"><textarea name="body" maxlength="1000" rows="3" required aria-label="Nội dung ghi chú" placeholder="Ví dụ: Đã gọi khách xác nhận giờ đón lúc 7:00."></textarea><button class="btn small">Lưu ghi chú</button><p class="form-message" role="status"></p></form><ul class="note-list" th:unless="${notes.empty}"><li th:each="n:${notes}"><p th:text="${n.body()}"></p><small th:text="${n.author()} + ' · ' + ${@display.time(n.createdAt())}"></small></li></ul></section>

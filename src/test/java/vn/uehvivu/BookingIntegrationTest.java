@@ -111,6 +111,103 @@ class BookingIntegrationTest {
     catalog.stocks().save(stock);
   }
 
+  @Test
+  void guestCanBookLookupViewAndCancelWithoutAccount() throws Exception {
+    var session = new org.springframework.mock.web.MockHttpSession();
+    String requestKey = UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+    var payload = Map.ofEntries(
+        Map.entry("offerId", offer.id),
+        Map.entry("date", day.toString()),
+        Map.entry("guests", 1),
+        Map.entry("rooms", 1),
+        Map.entry("contactName", "Khách vãng lai"),
+        Map.entry("phone", "0901234567"),
+        Map.entry("email", "guest@example.vn"),
+        Map.entry("requestKey", requestKey),
+        Map.entry("children", 0),
+        Map.entry("infants", 0),
+        Map.entry("travelers", List.of()));
+
+    var created = mvc.perform(post("/api/v1/bookings")
+            .session(session).with(csrf()).contentType("application/json")
+            .content(json.writeValueAsString(payload)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.viewUrl").value(org.hamcrest.Matchers.startsWith("/guest/bookings/")))
+        .andReturn();
+    var body = json.readTree(created.getResponse().getContentAsString());
+    long id = body.path("id").asLong();
+    String reference = body.path("reference").asText();
+    String accessCode = body.path("guestAccessCode").asText();
+    assertEquals(8, accessCode.length());
+    var saved = service.bookings().findById(id).orElseThrow();
+    assertNull(saved.accountId);
+    assertEquals("guest@example.vn", saved.contactEmail);
+
+    var guestDetail=mvc.perform(get("/guest/bookings/" + id).session(session))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString(reference)))
+        .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Khách vãng lai"))))
+        .andReturn();
+    var displayed=(Booking)guestDetail.getModelAndView().getModel().get("booking");
+    assertNotEquals("0901234567",displayed.phone);
+    assertNotEquals("guest@example.vn",displayed.contactEmail);
+    mvc.perform(get("/guest/bookings/" + id)
+            .session(new org.springframework.mock.web.MockHttpSession()))
+        .andExpect(status().isNotFound());
+
+    var lookupSession = new org.springframework.mock.web.MockHttpSession();
+    String wrongCode=(accessCode.charAt(0)=='A'?"B":"A")+accessCode.substring(1);
+    mvc.perform(post("/booking-lookup").session(new org.springframework.mock.web.MockHttpSession()).with(csrf())
+            .param("reference", reference).param("phone", "090 123 4567")
+            .param("accessCode", wrongCode))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Không tìm thấy đơn phù hợp")));
+    mvc.perform(post("/booking-lookup").session(lookupSession).with(csrf())
+            .param("reference", reference).param("phone", "090 123 4567")
+            .param("accessCode", accessCode))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/guest/bookings/" + id));
+    mvc.perform(get("/guest/bookings/" + id).session(lookupSession))
+        .andExpect(status().isOk());
+
+    mvc.perform(post("/guest/bookings/" + id + "/support").session(lookupSession).with(csrf())
+            .param("subject", "Kiểm tra đơn").param("message", "Xin hỗ trợ giao dịch"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/guest/bookings/" + id + "/support"));
+    mvc.perform(get("/guest/bookings/" + id + "/support").session(lookupSession))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Xin hỗ trợ giao dịch")));
+
+    mvc.perform(post("/api/v1/guest/bookings/" + id + "/cancellations")
+            .session(lookupSession).with(csrf()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+    var wrongAccount=new Account();wrongAccount.email="wrong-guest@example.vn";wrongAccount.fullName="Không phải chủ đơn";
+    wrongAccount.password="unused";wrongAccount.role="CUSTOMER";service.accounts().save(wrongAccount);
+    mvc.perform(get("/").session(lookupSession).with(user(wrongAccount.email))).andExpect(status().isOk());
+    assertNull(service.bookings().findById(id).orElseThrow().accountId);
+
+    var guestAccount=new Account();guestAccount.email="guest@example.vn";guestAccount.fullName="Khách có tài khoản";
+    guestAccount.password="unused";guestAccount.role="CUSTOMER";service.accounts().save(guestAccount);
+    mvc.perform(get("/").session(lookupSession).with(user(guestAccount.email))).andExpect(status().isOk());
+    assertEquals(guestAccount.id,service.bookings().findById(id).orElseThrow().accountId);
+    mvc.perform(get("/bookings/"+id).with(user(guestAccount.email))).andExpect(status().isOk());
+  }
+
+  @Test
+  void guestCheckoutRequiresValidEmail() throws Exception {
+    String requestKey = UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+    String payload = """
+        {"offerId":%d,"date":"%s","guests":1,"rooms":1,
+         "contactName":"Khách vãng lai","phone":"0901234567",
+         "requestKey":"%s","children":0,"infants":0,"travelers":[]}
+        """.formatted(offer.id, day, requestKey);
+    mvc.perform(post("/api/v1/bookings").with(csrf()).contentType("application/json").content(payload))
+        .andExpect(status().isBadRequest());
+    assertEquals(0, catalog.stocks().findById(stock.id).orElseThrow().reserved);
+  }
+
   static List<TravelerInput> adults(int count) {
     var list = new ArrayList<TravelerInput>();
     for (int i = 1; i <= count; i++) list.add(new TravelerInput("Người lớn " + i, "ADULT"));
@@ -405,7 +502,7 @@ class BookingIntegrationTest {
   }
 
   @Test
-  void cartEndpointsRequireOwnershipAndRender() throws Exception {
+  void cartEndpointsValidateGuestCheckoutAndRequireOwnershipForOrders() throws Exception {
     mvc.perform(get("/cart")).andExpect(status().isOk());
     mvc.perform(get("/cart").with(user(customer.email))).andExpect(status().isOk());
     mvc.perform(
@@ -413,7 +510,7 @@ class BookingIntegrationTest {
                 .with(csrf())
                 .contentType("application/json")
                 .content("{}"))
-        .andExpect(status().isUnauthorized());
+        .andExpect(status().isBadRequest());
     var b = create(1);
     mvc.perform(get("/api/v1/bookings/" + b.id + "/items").with(user(customer.email)))
         .andExpect(status().isOk())
@@ -1200,6 +1297,76 @@ class BookingIntegrationTest {
         .andExpect(jsonPath("$.status").value(400))
         .andExpect(jsonPath("$.field").value("title"))
         .andExpect(jsonPath("$.errors.title").value("Vui lòng nhập tên dịch vụ."));
+  }
+
+  @Test
+  void busOperationsAreRequiredSavedAndShownToCustomers() throws Exception {
+    var admin = user("admin@uehvivu.vn").roles("ADMIN");
+    String missing =
+        """
+        {"title":"Xe kiểm thử","kind":"BUS","destination":"dalat","description":"Mô tả chuyến xe",
+         "subtitle":"Một chiều","price":250000,"nights":0,"discountPercent":0,"active":true,
+         "childPercent":75,"infantPercent":0,"departure":"TP. Hồ Chí Minh","transport":"Xe giường nằm"}
+        """;
+    mvc.perform(post("/api/v1/admin/offers").with(admin).with(csrf())
+            .contentType("application/json").content(missing))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("điểm đón/trả")));
+
+    String complete =
+        """
+        {"title":"Xe kiểm thử đầy đủ","kind":"BUS","destination":"dalat","description":"Mô tả chuyến xe",
+         "subtitle":"Một chiều","price":250000,"nights":0,"discountPercent":0,"active":true,
+         "childPercent":75,"infantPercent":0,"departure":"TP. Hồ Chí Minh","transport":"Xe giường nằm",
+         "operatorName":"Nhà xe An Tâm","pickupPoint":"Bến xe Miền Đông mới","dropoffPoint":"Bến xe Đà Lạt",
+         "departureTime":"22:30","arrivalTime":"05:45","baggagePolicy":"Một kiện tối đa 20 kg"}
+        """;
+    String response =
+        mvc.perform(post("/api/v1/admin/offers").with(admin).with(csrf())
+                .contentType("application/json").content(complete))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.departureTime").value("22:30"))
+            .andExpect(jsonPath("$.pickupPoint").value("Bến xe Miền Đông mới"))
+            .andReturn().getResponse().getContentAsString();
+    long id = json.readTree(response).get("id").asLong();
+    mvc.perform(get("/offers/" + id))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Điểm đón, điểm trả và giờ chạy")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Bến xe Miền Đông mới")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("22:30")));
+
+    String partialCombo =
+        """
+        {"title":"Combo có xe thiếu lịch","kind":"COMBO","destination":"dalat","description":"Mô tả combo",
+         "subtitle":"Combo kiểm thử","price":1250000,"nights":2,"discountPercent":0,"active":true,
+         "childPercent":75,"infantPercent":0,"departure":"TP. Hồ Chí Minh","transport":"Xe và khách sạn",
+         "departureTime":"06:30"}
+        """;
+    mvc.perform(post("/api/v1/admin/offers").with(admin).with(csrf())
+            .contentType("application/json").content(partialCombo))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("Thông tin vận chuyển")));
+
+    String completeCombo =
+        """
+        {"title":"Combo có xe đầy đủ","kind":"COMBO","destination":"dalat","description":"Mô tả combo",
+         "subtitle":"Combo kiểm thử","price":1250000,"nights":2,"discountPercent":0,"active":true,
+         "childPercent":75,"infantPercent":0,"departure":"TP. Hồ Chí Minh","transport":"Xe và khách sạn",
+         "operatorName":"UEHvivu Transfer","pickupPoint":"Nhà Văn hóa Thanh Niên","dropoffPoint":"Khách sạn Đà Lạt",
+         "departureTime":"06:30","arrivalTime":"13:30","baggagePolicy":"Một kiện tối đa 20 kg"}
+        """;
+    String comboResponse =
+        mvc.perform(post("/api/v1/admin/offers").with(admin).with(csrf())
+                .contentType("application/json").content(completeCombo))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.departureTime").value("06:30"))
+            .andReturn().getResponse().getContentAsString();
+    long comboId = json.readTree(comboResponse).get("id").asLong();
+    mvc.perform(get("/offers/" + comboId))
+        .andExpect(status().isOk())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("THÔNG TIN XE ĐƯA ĐÓN")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Nhà Văn hóa Thanh Niên")))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("06:30")));
   }
 
   @Test

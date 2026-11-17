@@ -1,5 +1,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const loginNav=$('.nav-actions a[href="/login"]');
+if(loginNav){const lookup=document.createElement('a');lookup.href='/booking-lookup';lookup.className='text-link guest-lookup-link';lookup.textContent='Tra cứu đơn';loginNav.before(lookup);}
 const money=n=>new Intl.NumberFormat('vi-VN',{style:'currency',currency:'VND',maximumFractionDigits:0}).format(n);
 // randomUUID exists only in secure contexts (https or localhost); a phone opening the site by LAN IP over http still needs request keys.
 const key=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
@@ -105,7 +107,7 @@ if(bookingForm){
  }
  ['date','endDate','adults','children','infants','rooms'].filter(name=>bookingForm.elements[name]).forEach(name=>bookingForm.elements[name].addEventListener('change',()=>{requestKey=key();syncTravelers();updateQuote();}));
  syncTravelers();
- bookingForm.addEventListener('submit',async e=>{e.preventDefault();if(!validQuote||!button||!bookingForm.reportValidity())return;button.disabled=true;message($('#booking-message'),'Đang giữ chỗ cho bạn…');try{const b=await api('/bookings','POST',{...selection(),contactName:bookingForm.elements.contactName.value,phone:bookingForm.elements.phone.value,requestKey,travelers:readTravelers(travelerBox)});window.location.assign('/bookings/'+b.id);}catch(error){message($('#booking-message'),error.message,true);button.disabled=false;}});
+ bookingForm.addEventListener('submit',async e=>{e.preventDefault();if(!validQuote||!button||!bookingForm.reportValidity())return;button.disabled=true;message($('#booking-message'),'Đang giữ chỗ cho bạn…');try{const b=await api('/bookings','POST',{...selection(),contactName:bookingForm.elements.contactName.value,phone:bookingForm.elements.phone.value,email:bookingForm.elements.email.value,requestKey,travelers:readTravelers(travelerBox)});window.location.assign(b.viewUrl);}catch(error){message($('#booking-message'),error.message,true);button.disabled=false;}});
  $('#add-to-cart')?.addEventListener('click',()=>{if(!validQuote)return;const cart=readCart();if(cart.length>=10){message($('#cart-add-message'),'Giỏ tối đa 10 dịch vụ.',true);return;}cart.push({...selection(),lineId:key()});writeCart(cart);sessionStorage.removeItem('uehvivu-checkout-key');message($('#cart-add-message'),'Đã thêm. Mở Giỏ dịch vụ để đặt chung một đơn.');});
  updateQuote();
  // Phone shortcut to the booking form; hidden while the form itself is on screen.
@@ -120,11 +122,11 @@ if(order){
   renderTravelers(box,JSON.parse(box.dataset.counts));
   travelerEditor.addEventListener('submit',async e=>{e.preventDefault();if(!travelerEditor.reportValidity())return;const button=travelerEditor.querySelector('button');button.disabled=true;try{await api('/bookings/'+order.dataset.bookingId+'/travelers','PUT',{travelers:readTravelers(box)});location.reload();}catch(err){message($('#traveler-message'),err.message,true);button.disabled=false;}});
  }
- const id=order.dataset.bookingId;
- $('[data-transfer-report]')?.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Bạn đã hoàn tất chuyển khoản đúng số tiền và nội dung của đơn? Admin sẽ kiểm tra trước khi xác nhận.'))act('/bookings/'+id+'/transfer-reports');});
+ const id=order.dataset.bookingId,guest=location.pathname.startsWith('/guest/bookings/'),orderPath=(guest?'/guest/bookings/':'/bookings/')+id;
+ $('[data-transfer-report]')?.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Bạn đã hoàn tất chuyển khoản đúng số tiền và nội dung của đơn? Admin sẽ kiểm tra trước khi xác nhận.'))act(orderPath+'/transfer-reports');});
  async function act(path,body){$$('button',order).forEach(b=>b.disabled=true);message($('#order-message'),'Đang xử lý…');try{await api(path,'POST',body);location.reload();}catch(e){message($('#order-message'),e.message,true);$$('button',order).forEach(b=>b.disabled=false);}}
  $$('[data-payment]').forEach(b=>b.addEventListener('click',()=>act('/bookings/'+id+'/simulated-payments',{outcome:b.dataset.payment,eventKey:key()})));
- $('[data-cancel]')?.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Bạn muốn hủy toàn bộ đơn này? Chỗ giữ sẽ được trả lại; hoàn tiền nếu có cần đối soát.'))act('/bookings/'+id+'/cancellations');});
+ $('[data-cancel]')?.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Bạn muốn hủy toàn bộ đơn này? Chỗ giữ sẽ được trả lại; hoàn tiền nếu có cần đối soát.'))act(orderPath+'/cancellations');});
  const noteForm=$('#note-form');
  noteForm?.addEventListener('submit',async e=>{e.preventDefault();const button=noteForm.querySelector('button');button.disabled=true;try{await api('/admin/notes','POST',{bookingId:Number(id),body:noteForm.elements.body.value});location.reload();}catch(err){message(noteForm.querySelector('.form-message'),err.message,true);button.disabled=false;}});
  $$('[data-order-action]').forEach(b=>b.addEventListener('click',async()=>{if(await window.UIFeedback.confirm('Xác nhận bạn đã kiểm tra và muốn thực hiện thao tác này?'))act('/admin/bookings/'+id+'/'+b.dataset.orderAction,b.dataset.orderAction==='manual-payments'?{outcome:'SUCCESS',eventKey:key()}:undefined);}));
@@ -135,7 +137,9 @@ const initialTab=location.hash.slice(1);
 if(admin){
  const msg=$('#admin-message');let resources=[],offers=[],currentId=null;
  // Sidebar entries are links (/admin#tab) so other staff pages can open a pane; here they switch panes in place.
- $$('[data-tab]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();$$('.admin-tabs > a, .admin-tabs > button').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});$$('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.tab);const dash=$('#admin-dashboard');if(dash)dash.hidden=b.dataset.tab!=='orders';history.replaceState(null,'',location.pathname+location.search+'#'+b.dataset.tab);if(b.dataset.tab==='inventory')loadStocks();}));
+ $$('[data-tab]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();$$('.admin-tabs > a, .admin-tabs > button').forEach(x=>{x.classList.toggle('active',x===b);if(x===b)x.setAttribute('aria-current','page');else x.removeAttribute('aria-current');});$$('[data-pane]').forEach(x=>x.hidden=x.dataset.pane!==b.dataset.tab);const dash=$('#admin-dashboard');if(dash)dash.hidden=b.dataset.tab!=='orders';history.replaceState(null,'',location.pathname+location.search+'#'+b.dataset.tab);}));
+ // Customer-care staff get /admin without the catalog panes, so this part only runs when they are there.
+ if($('#offer-editor')){
  const KINDS={COMBO:'Combo',TOUR:'Tour',BUS:'Xe',ROOM:'Phòng'};let offerPage=0;
  // The catalog table shows one page; `offers` holds that page, which is what the edit buttons open.
  async function loadOffers(page){
@@ -164,15 +168,19 @@ if(admin){
  imageInput.addEventListener('change',()=>{imageRevision++;clearPreviews();imageInput.setCustomValidity('');const files=[...imageInput.files];const error=files.length>5?'Chỉ được chọn tối đa 5 ảnh.':files.some(f=>f.size>5242880||!['image/jpeg','image/png'].includes(f.type))?'Mỗi ảnh phải là JPG/PNG, tối đa 5 MB.':'';if(error){imageInput.setCustomValidity(error);imageInput.reportValidity();return;}previewUrls=files.map(f=>URL.createObjectURL(f));previewImages(previewUrls);$('#offer-image-status').textContent='Đã chọn '+files.length+'/5 ảnh';});
  form.addEventListener('reset',()=>{const rev=++imageRevision;clearPreviews();imageInput.setCustomValidity('');$('#offer-image-status').textContent='';if(currentId)api('/offers/'+currentId+'/images').then(images=>{if(rev===imageRevision)previewImages(images.map(x=>x.url));}).catch(()=>{});});
  async function uploadOfferImage(id){const files=[...imageInput.files];if(!files.length)return;const body=new FormData();files.forEach(file=>body.append('files',file));const response=await fetch('/api/v1/admin/offers/'+id+'/images',{method:'POST',headers:{[$('meta[name="_csrf_header"]').content]:$('meta[name="_csrf"]').content},body});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error('Dịch vụ đã lưu nhưng bộ ảnh chưa thay đổi: '+(result.message||'Vui lòng thử lại.'));imageInput.value='';$('#offer-image-status').textContent='Đã lưu '+result.count+'/5 ảnh.';}
- subtitleLabel.insertAdjacentHTML('beforebegin','<div class="field-row offer-details"><label>Khởi hành từ<input name="departure" maxlength="60" value="TP. Hồ Chí Minh" required></label><label>Phương tiện<input name="transport" maxlength="40" value="Xe du lịch" required></label><label>Nhãn nổi bật<input name="badge" maxlength="30" placeholder="Bán chạy, Giá tốt..."></label></div>');
- form.elements.description.closest('label').insertAdjacentHTML('afterend','<div class="field-row offer-details"><label>Điểm nổi bật (mỗi dòng một ý)<textarea name="highlights" rows="4" maxlength="1000"></textarea></label><label>Giá bao gồm<textarea name="includes" rows="4" maxlength="1500"></textarea></label><label>Giá không bao gồm<textarea name="excludes" rows="4" maxlength="1000"></textarea></label></div>');
  const itineraryPanel=document.createElement('section');itineraryPanel.id='itinerary-editor';itineraryPanel.className='panel';itineraryPanel.hidden=true;itineraryPanel.innerHTML='<h2>Lịch trình từng ngày</h2><p>Mỗi ngày gồm tiêu đề, bữa ăn và nội dung chương trình.</p><div id="itinerary-rows"></div><div class="actions"><button type="button" id="add-itinerary" class="btn outline">+ Thêm ngày</button><button type="button" id="save-itinerary" class="btn">Lưu lịch trình</button></div>';
  $('#component-editor').after(itineraryPanel);
  const addItinerary=(day={})=>{const row=document.createElement('div');row.className='itinerary-admin-row panel';row.innerHTML='<div class="field-row"><label>Ngày<input name="dayNo" type="number" min="1" max="30" required></label><label>Tiêu đề<input name="dayTitle" maxlength="160" required></label><label>Bữa ăn<input name="meals" maxlength="60" placeholder="Sáng, trưa, tối"></label></div><label>Nội dung<textarea name="dayBody" rows="3" maxlength="2000" required></textarea></label><button type="button" class="btn danger small">Bỏ ngày</button>';row.querySelector('[name=dayNo]').value=day.dayNo||$('#itinerary-rows').children.length+1;row.querySelector('[name=dayTitle]').value=day.title||'';row.querySelector('[name=meals]').value=day.meals||'';row.querySelector('[name=dayBody]').value=day.body||'';row.querySelector('.danger').addEventListener('click',()=>row.remove());$('#itinerary-rows').append(row);};
  const loadItinerary=async()=>{itineraryPanel.hidden=!currentId;$('#itinerary-rows').replaceChildren();if(currentId)(await api('/admin/offers/'+currentId+'/itinerary')).forEach(addItinerary);};
  $('#add-itinerary').addEventListener('click',()=>addItinerary());
  $('#save-itinerary').addEventListener('click',async()=>{const button=$('#save-itinerary');button.disabled=true;try{const data=$$('.itinerary-admin-row').map(r=>({dayNo:Number($('[name=dayNo]',r).value),title:$('[name=dayTitle]',r).value,meals:$('[name=meals]',r).value,body:$('[name=dayBody]',r).value}));await api('/admin/offers/'+currentId+'/itinerary','PUT',data);message(msg,'Đã lưu lịch trình.');}catch(e){message(msg,e.message,true);}finally{button.disabled=false;msg.scrollIntoView({behavior:'smooth'});}});
- async function edit(id){await ready;currentId=id;form.reset();form.hidden=false;$('#component-editor').hidden=!id;$('#component-rows').replaceChildren();if(id){const o=offers.find(o=>o.id===id);for(const [name,value]of Object.entries(o)){const field=form.elements[name];if(field){if(field.type==='checkbox')field.checked=value;else field.value=value;}}$('#editor-title').textContent='Chỉnh sửa: '+o.title;try{const parts=await api('/admin/offers/'+id+'/components');parts.forEach(addComponent);}catch(e){message(msg,e.message,true);}}else{$('#editor-title').textContent='Thêm dịch vụ mới';form.elements.id.value='';}await loadItinerary();form.scrollIntoView({behavior:'smooth',block:'start'});}
+ const busFieldNames=['operatorName','pickupPoint','dropoffPoint','departureTime','arrivalTime','baggagePolicy'];
+ const transportPanel=$('#bus-operation-fields');
+ transportPanel.querySelector('legend').textContent='Lịch xe / vận chuyển';
+ transportPanel.querySelector('p').textContent='Bắt buộc đối với dịch vụ Xe. Với Combo hoặc Tour có xe đưa đón, hãy nhập đủ thông tin; nếu không có xe thì để trống toàn bộ. Giờ dùng định dạng 24 giờ.';
+ function syncTransportFields(){const kind=form.elements.kind.value,hasTransport=['BUS','COMBO','TOUR'].includes(kind),required=kind==='BUS';transportPanel.hidden=!hasTransport;for(const name of busFieldNames)form.elements[name].required=required;}
+ form.elements.kind.addEventListener('change',syncTransportFields);
+ async function edit(id){await ready;currentId=id;form.reset();form.hidden=false;$('#component-editor').hidden=!id;$('#component-rows').replaceChildren();if(id){const o=offers.find(o=>o.id===id);for(const [name,value]of Object.entries(o)){const field=form.elements[name];if(field){if(field.type==='checkbox')field.checked=value;else field.value=value??'';}}$('#editor-title').textContent='Chỉnh sửa: '+o.title;try{const parts=await api('/admin/offers/'+id+'/components');parts.forEach(addComponent);}catch(e){message(msg,e.message,true);}}else{$('#editor-title').textContent='Thêm dịch vụ mới';form.elements.id.value='';}syncTransportFields();await loadItinerary();form.scrollIntoView({behavior:'smooth',block:'start'});}
  $('#new-offer').addEventListener('click',()=>edit(null));
  form.addEventListener('submit',async e=>{e.preventDefault();const data=Object.fromEntries(new FormData(form));delete data.id;['price','nights','discountPercent','childPercent','infantPercent'].forEach(k=>data[k]=Number(data[k]));data.active=form.elements.active.checked;const submit=$('button',form);submit.disabled=true;try{const o=await api('/admin/offers'+(currentId?'/'+currentId:''),currentId?'PUT':'POST',data);currentId=o.id;await uploadOfferImage(o.id);await loadOffers(offerPage);message(msg,'Đã lưu dịch vụ. Kiểm tra thành phần, lịch trình và lịch tồn chỗ bên dưới.');$('#component-editor').hidden=false;itineraryPanel.hidden=false;form.elements.id.value=o.id;msg.scrollIntoView({behavior:'smooth'});}catch(err){message(msg,err.message,true);msg.scrollIntoView({behavior:'smooth'});}finally{submit.disabled=false;}});
  function addComponent(part={}){
@@ -187,6 +195,8 @@ if(admin){
  async function loadStocks(){await ready;try{const date=$('#stock-filter').elements.date.value;const stocks=await api('/admin/stocks?from='+date+'&to='+date);const body=$('#stock-rows');body.replaceChildren();for(const s of stocks){const row=document.createElement('tr');for(const v of [resources.find(r=>r.id===s.resourceId)?.name||s.resourceId,s.date,s.capacity,s.reserved,s.capacity-s.reserved]){const td=document.createElement('td');td.textContent=v;row.append(td);}body.append(row);}if(!stocks.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=5;cell.textContent='Chưa có lịch cho ngày này. Thêm công suất ở biểu mẫu phía trên.';row.append(cell);body.append(row);}}catch(e){message(msg,e.message,true);}}
  $('#stock-filter').addEventListener('submit',e=>{e.preventDefault();loadStocks();});
  $('#stock-form').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget;try{await api('/admin/stocks','PUT',{resourceId:Number(f.elements.resourceId.value),date:f.elements.date.value,capacity:Number(f.elements.capacity.value)});message(msg,'Đã cập nhật công suất.');$('#stock-filter').elements.date.value=f.elements.date.value;await loadStocks();}catch(e){message(msg,e.message,true);}msg.scrollIntoView({behavior:'smooth'});});
+  $('[data-tab="inventory"]')?.addEventListener('click',loadStocks);
+ }
 }
 
 
@@ -315,7 +325,7 @@ if($('#cart-page')){
   try{const q=await api('/cart-quotes','POST',{items:cart.map(selectionOf)});if(rev!==revision)return;$('#cart-total').textContent='Tổng cả đơn: '+money(q.total)+(q.available?' · Đủ chỗ':' · Tổng số lượng vượt chỗ còn lại');q.items.forEach((x,index)=>{$('[data-price-index="'+index+'"]').textContent='Tạm tính: '+money(x.total)+(cart[index].endDate?' · '+x.nights+' đêm':'');});if(submit)submit.disabled=!q.available;}catch(e){if(rev===revision)$('#cart-total').textContent=e.message;}
  }
  function changed(){writeCart(cart);checkoutKey=key();sessionStorage.setItem('uehvivu-checkout-key',checkoutKey);renderCart();}
- $('#cart-checkout').addEventListener('submit',async e=>{e.preventDefault();if(!submit||submit.disabled)return;submit.disabled=true;const f=e.currentTarget;message($('#cart-message'),'Đang giữ chỗ cho toàn bộ đơn…');try{const b=await api('/bookings/cart','POST',{items:cart.map(selectionOf),contactName:f.elements.contactName.value,phone:f.elements.phone.value,requestKey:checkoutKey,travelers:readTravelers(travelersBox)});writeCart([]);sessionStorage.removeItem('uehvivu-checkout-key');location.assign('/bookings/'+b.id);}catch(e){message($('#cart-message'),e.message,true);submit.disabled=false;}});renderCart();
+ $('#cart-checkout').addEventListener('submit',async e=>{e.preventDefault();if(!submit||submit.disabled)return;submit.disabled=true;const f=e.currentTarget;message($('#cart-message'),'Đang giữ chỗ cho toàn bộ đơn…');try{const b=await api('/bookings/cart','POST',{items:cart.map(selectionOf),contactName:f.elements.contactName.value,phone:f.elements.phone.value,email:f.elements.email.value,requestKey:checkoutKey,travelers:readTravelers(travelersBox)});writeCart([]);sessionStorage.removeItem('uehvivu-checkout-key');location.assign(b.viewUrl);}catch(e){message($('#cart-message'),e.message,true);submit.disabled=false;}});renderCart();
 }
 
 if($('#resource-form')){
@@ -372,3 +382,19 @@ if(bannerCarousel){
  bannerCarousel.addEventListener('focusout',play);
  show(0);play();
 }
+// Staff accounts: a one-time password is shown once; "Xong" reloads the list.
+if($('#staff-page')){
+ const msg=$('#staff-message'),box=$('#staff-password');
+ const reveal=(password,who)=>{$('#staff-password-for').textContent='Mật khẩu tạm của '+who+':';$('#staff-password-value').textContent=password;box.hidden=false;box.scrollIntoView({behavior:'smooth',block:'center'});};
+ $('#staff-password-copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#staff-password-value').textContent);window.UIFeedback.show('Đã sao chép mật khẩu tạm.','success');}catch{window.UIFeedback.show('Không sao chép tự động được, hãy bôi đen mật khẩu để sao chép.','warning');}});
+ $('#staff-password-done').addEventListener('click',()=>location.reload());
+ $('#staff-form').addEventListener('submit',async e=>{e.preventDefault();const f=e.currentTarget,button=$('button',f);button.disabled=true;
+  try{const r=await api('/admin/staff','POST',{fullName:f.elements.fullName.value,email:f.elements.email.value,phone:f.elements.phone.value,role:f.elements.role.value});reveal(r.password,f.elements.fullName.value.trim()+' ('+f.elements.email.value.trim().toLowerCase()+')');f.reset();message(msg,'Đã tạo tài khoản.');}
+  catch(err){message(msg,err.message,true);}finally{button.disabled=false;}});
+ $$('[data-staff-reset]').forEach(b=>b.addEventListener('click',async()=>{if(!await window.UIFeedback.confirm('Đặt lại mật khẩu cho '+b.dataset.staffName+'? Mật khẩu cũ hết hiệu lực và người này bị đăng xuất ngay.'))return;b.disabled=true;
+  try{reveal((await api('/admin/staff/'+b.dataset.staffReset+'/password-resets','POST')).password,b.dataset.staffName);}catch(err){message(msg,err.message,true);}finally{b.disabled=false;}}));
+ $$('[data-staff-lock]').forEach(b=>b.addEventListener('click',async()=>{const locked=b.dataset.locked==='true';if(!await window.UIFeedback.confirm(locked?'Khóa tài khoản của '+b.dataset.staffName+'? Người này bị đăng xuất ngay và không đăng nhập được nữa.':'Mở khóa tài khoản của '+b.dataset.staffName+'?'))return;b.disabled=true;
+  try{await api('/admin/staff/'+b.dataset.staffLock,'PATCH',{locked});location.reload();}catch(err){message(msg,err.message,true);b.disabled=false;}}));
+}
+// The action log filters apply as soon as one is picked.
+$$('.activity-filter select').forEach(s=>s.addEventListener('change',()=>s.form.requestSubmit()));

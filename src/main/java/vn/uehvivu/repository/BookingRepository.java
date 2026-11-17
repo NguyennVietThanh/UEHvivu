@@ -16,6 +16,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
 
   Optional<Booking> findByRequestKey(String key);
 
+  Optional<Booking> findByReferenceIgnoreCase(String reference);
+
   List<Booking> findByStatusAndExpiresAtBefore(String status, LocalDateTime now);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -31,6 +33,7 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
       where (:text = ''
              or locate(:text, lower(b.reference)) > 0
              or locate(:text, lower(b.contactName)) > 0
+             or locate(:text, lower(b.contactEmail)) > 0
              or locate(:text, b.phone) > 0
              or b.accountId in (select a.id from Account a where locate(:text, lower(a.email)) > 0))
         and (:status is null or b.status = :status)

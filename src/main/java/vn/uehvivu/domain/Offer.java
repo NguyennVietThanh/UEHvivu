@@ -71,4 +71,24 @@ public class Offer {
   /** "Giá không bao gồm", one item per line. */
   @Column(nullable = false, length = 1000)
   public String excludes = "";
+
+  /** Operational details used primarily by independently bookable bus services. */
+  @Column(nullable = false, length = 120)
+  public String operatorName = "";
+
+  @Column(nullable = false, length = 240)
+  public String pickupPoint = "";
+
+  @Column(nullable = false, length = 240)
+  public String dropoffPoint = "";
+
+  /** Local wall-clock values in HH:mm format; strings keep JSON, HTML and both databases aligned. */
+  @Column(nullable = false, length = 5)
+  public String departureTime = "";
+
+  @Column(nullable = false, length = 5)
+  public String arrivalTime = "";
+
+  @Column(nullable = false, length = 500)
+  public String baggagePolicy = "";
 }

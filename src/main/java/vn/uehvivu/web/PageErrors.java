@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import vn.uehvivu.service.Problem;
 
-@ControllerAdvice(assignableTypes = {PageController.class, SupportController.class, AdminController.class})
+@ControllerAdvice(assignableTypes = {PageController.class, SupportController.class, AdminController.class, GuestBookingController.class})
 public class PageErrors {
   private static final Logger log = LoggerFactory.getLogger(PageErrors.class);
 

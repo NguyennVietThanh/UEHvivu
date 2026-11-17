@@ -9,6 +9,80 @@ import org.junit.jupiter.api.Test;
 
 class MigrationTest {
   @Test
+  void completeCatalogHasBookableBusAndRoomAtEveryDestination() throws Exception {
+    String url = "jdbc:h2:mem:catalog-" + UUID.randomUUID() + ";MODE=MSSQLServer;DB_CLOSE_DELAY=-1";
+    Flyway.configure()
+        .dataSource(url, "sa", "")
+        .locations("classpath:db/migration/h2")
+        .load()
+        .migrate();
+    try (var connection = DriverManager.getConnection(url, "sa", "");
+        var statement = connection.createStatement()) {
+      try (var result =
+          statement.executeQuery(
+              "SELECT kind,COUNT(*),COUNT(DISTINCT destination) FROM offers WHERE kind IN ('BUS','ROOM') GROUP BY kind ORDER BY kind")) {
+        assertTrue(result.next());
+        assertEquals("BUS", result.getString(1));
+        assertEquals(13, result.getInt(2));
+        assertEquals(13, result.getInt(3));
+        assertTrue(result.next());
+        assertEquals("ROOM", result.getString(1));
+        assertEquals(13, result.getInt(2));
+        assertEquals(13, result.getInt(3));
+        assertFalse(result.next());
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(DISTINCT o.id) FROM offers o JOIN components c ON c.offer_id=o.id JOIN stocks s ON s.resource_id=c.resource_id WHERE o.kind IN ('BUS','ROOM')")) {
+        result.next();
+        assertEquals(26, result.getInt(1));
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM offers o WHERE o.kind IN ('BUS','ROOM') AND NOT EXISTS (SELECT 1 FROM components c WHERE c.offer_id=o.id)")) {
+        result.next();
+        assertEquals(0, result.getInt(1));
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM offers WHERE kind='BUS' AND (operator_name='' OR pickup_point='' OR dropoff_point='' OR departure_time='' OR arrival_time='' OR baggage_policy='')")) {
+        result.next();
+        assertEquals(0, result.getInt(1));
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM offers WHERE TRIM(title)='' OR TRIM(subtitle)='' OR TRIM(description)='' OR price<=0 OR TRIM(departure)='' OR TRIM(transport)='' OR TRIM(highlights)='' OR TRIM(includes)='' OR TRIM(excludes)=''")) {
+        result.next();
+        assertEquals(0, result.getInt(1), "Mọi dịch vụ phải có đủ nội dung để hiển thị");
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM offers WHERE kind='COMBO' AND LOWER(transport) LIKE '%xe%' AND (TRIM(operator_name)='' OR TRIM(pickup_point)='' OR TRIM(dropoff_point)='' OR TRIM(departure_time)='' OR TRIM(arrival_time)='' OR TRIM(baggage_policy)='')")) {
+        result.next();
+        assertEquals(0, result.getInt(1), "Combo có xe phải có đủ lịch vận chuyển");
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM offers o WHERE o.active AND NOT EXISTS (SELECT 1 FROM components c WHERE c.offer_id=o.id)")) {
+        result.next();
+        assertEquals(0, result.getInt(1), "Dịch vụ mở bán phải có thành phần giữ chỗ");
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM offers o WHERE o.kind IN ('TOUR','COMBO') AND (SELECT COUNT(*) FROM itinerary_days i WHERE i.offer_id=o.id) <> o.nights+1")) {
+        result.next();
+        assertEquals(0, result.getInt(1), "Tour và Combo phải có lịch trình đủ số ngày");
+      }
+      try (var result =
+          statement.executeQuery(
+              "SELECT COUNT(*) FROM resources r WHERE NOT EXISTS (SELECT 1 FROM stocks s WHERE s.resource_id=r.id AND s.service_date>=CURRENT_DATE)")) {
+        result.next();
+        assertEquals(0, result.getInt(1), "Mỗi tài nguyên phải có lịch còn chỗ trong tương lai");
+      }
+    }
+  }
+
+  @Test
   void upgradesLegacyBookingWithoutLosingSnapshot() throws Exception {
     String url =
         "jdbc:h2:mem:migration-" + UUID.randomUUID() + ";MODE=MSSQLServer;DB_CLOSE_DELAY=-1";

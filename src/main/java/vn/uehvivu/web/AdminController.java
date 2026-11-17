@@ -9,20 +9,51 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import vn.uehvivu.service.*;
 
-/** Staff pages beside the /admin dashboard: one booking in full, and every review. All live under the admin shell. */
+/** Staff pages beside the /admin dashboard: bookings, customers, reviews, staff accounts and the action log. All live under the admin shell. */
 @Controller
 @RequestMapping("/admin")
 public class AdminController {
   private final BookingService booking;
   private final ReviewService reviews;
   private final AdminCustomerService customers;
+  private final StaffService staff;
+  private final AdminLog log;
   private final JdbcTemplate db;
 
-  public AdminController(BookingService booking, ReviewService reviews, AdminCustomerService customers, JdbcTemplate db) {
+  public AdminController(
+      BookingService booking, ReviewService reviews, AdminCustomerService customers, StaffService staff, AdminLog log,
+      JdbcTemplate db) {
     this.booking = booking;
     this.reviews = reviews;
     this.customers = customers;
+    this.staff = staff;
+    this.log = log;
     this.db = db;
+  }
+
+  @GetMapping("/staff")
+  public String staff(Model m) {
+    m.addAttribute("members", staff.list());
+    return "admin-staff";
+  }
+
+  @GetMapping("/activity")
+  public String activity(
+      @RequestParam(required = false) String actor, @RequestParam(required = false) String area,
+      @RequestParam(required = false) String page, Model m) {
+    String who = actor == null || actor.length() > 160 ? "" : actor.trim();
+    String what = area != null && AdminLog.AREAS.containsKey(area) ? area : "";
+    var result = log.page(who, what, PageNav.index(page), 30);
+    var filters = new HashMap<String, String>();
+    filters.put("actor", who);
+    filters.put("area", what);
+    m.addAttribute("entries", result.getContent());
+    m.addAttribute("nav", PageNav.of(result, "thao tác", PageNav.links("/admin/activity", filters)));
+    m.addAttribute("actors", log.actors());
+    m.addAttribute("areas", AdminLog.AREAS);
+    m.addAttribute("actor", who);
+    m.addAttribute("area", what);
+    return "admin-activity";
   }
 
   @GetMapping("/customers")
@@ -60,7 +91,7 @@ public class AdminController {
       @RequestParam(required = false) String q, @RequestParam(required = false) String status,
       @RequestParam(required = false) String payment, @RequestParam(required = false) LocalDate from,
       @RequestParam(required = false) LocalDate to, @RequestParam(defaultValue = "false") boolean samples,
-      @RequestParam(defaultValue = "created") String sort) {
+      @RequestParam(defaultValue = "created") String sort, Principal p) {
     if ((status != null && !status.isBlank() && !STATUSES.contains(status))
         || (payment != null && !payment.isBlank() && !PAYMENTS.contains(payment))
         || (q != null && q.length() > 100))
@@ -77,7 +108,7 @@ public class AdminController {
       var emails = booking.emails(result.getContent().stream().map(b -> b.accountId).toList());
       for (var b : result.getContent()) {
         if (written++ >= EXPORT_LIMIT) break;
-        csv.append(String.join(",", List.of(b.reference, b.offerTitle, b.contactName, Objects.toString(emails.get(b.accountId), ""),
+        csv.append(String.join(",", List.of(b.reference, b.offerTitle, b.contactName, Objects.toString(emails.get(b.accountId), b.contactEmail),
                     b.phone, display.date(b.startDate), b.guests, b.rooms, b.nights,
                     // Whole dong without separators, so Excel reads the same number in any locale.
                     b.total.setScale(0, java.math.RoundingMode.HALF_UP).toPlainString(),
@@ -87,6 +118,11 @@ public class AdminController {
       }
       if (!result.hasNext()) break;
     }
+    // Customer contact details leave the system here, so every export is on the record.
+    log.record(p.getName(), "EXPORT", "Xuất CSV " + Math.min(written, EXPORT_LIMIT) + " đơn hàng"
+        + (blank(status) == null ? "" : " · trạng thái " + display.status(status))
+        + (blank(payment) == null ? "" : " · thanh toán " + display.status(payment))
+        + (blank(q) == null ? "" : " · tìm \"" + q.trim() + "\""), null);
     String name = "don-hang-" + LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmm")) + ".csv";
     return org.springframework.http.ResponseEntity.ok()
         .contentType(org.springframework.http.MediaType.parseMediaType("text/csv;charset=UTF-8"))
@@ -105,7 +141,7 @@ public class AdminController {
     var b = booking.owned(id, p.getName());
     if (b.status.equals("PENDING_PAYMENT") && !b.expiresAt.isAfter(booking.now())) b = booking.expire(id);
     m.addAttribute("booking", b);
-    m.addAttribute("customer", booking.accounts().findById(b.accountId).orElse(null));
+    m.addAttribute("customer", b.accountId==null?null:booking.accounts().findById(b.accountId).orElse(null));
     m.addAttribute("items", booking.items(id));
     m.addAttribute("travelers", booking.travelers(id));
     m.addAttribute("payments", booking.payments().findByBookingIdOrderByIdAsc(id));
