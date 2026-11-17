@@ -1,4 +1,8 @@
 spring:
+  # Local settings (mail, Turnstile, database login) from .env in the folder the app starts in, so IntelliJ and
+  # run-sqlserver.ps1 behave the same. Real environment variables still win. .env is never committed.
+  config:
+    import: optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:sqlserver://THANH:1433;databaseName=UEHvivu;encrypt=true;trustServerCertificate=false}
     username: ${DB_USER:sa}

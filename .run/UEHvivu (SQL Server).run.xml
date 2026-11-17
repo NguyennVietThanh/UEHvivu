@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <!-- Same as run-sqlserver.ps1: the real SQL Server database and the settings in .env (mail, Turnstile, DB_URL/DB_USER/DB_PASSWORD).
+       DEMO_PAYMENTS=true matches running the script with -SimulatePayments; set it to false to show the bank QR instead.
+       The "UehvivuApplication" configuration keeps the demo profile for safe experiments on test data. -->
+  <configuration default="false" name="UEHvivu (SQL Server)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <option name="ACTIVE_PROFILES" value="sqlserver" />
+    <envs>
+      <env name="DEMO_PAYMENTS" value="true" />
+    </envs>
+    <module name="uehvivu" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="vn.uehvivu.UehvivuApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
