@@ -13,7 +13,7 @@
     <h2>Xem trạng thái chuyến đi.</h2>
     <p>Nhập mã đơn, số điện thoại và mã truy cập nhận được khi đặt.</p>
     <p class="notice error" th:if="${lookupError}" th:text="${lookupError}"></p>
-    <form action="/booking-lookup" method="post">
+    <form th:action="@{/booking-lookup}" method="post">
       <label>Mã đơn<input name="reference" th:value="${reference}" required maxlength="19" pattern="UV-[A-Fa-f0-9]{16}" placeholder="UV-0123456789ABCDEF" autocomplete="off"></label>
       <label>Số điện thoại<input type="tel" name="phone" required maxlength="25" autocomplete="tel"></label>
       <label>Mã truy cập<input name="accessCode" th:value="${accessCode}" maxlength="8" pattern="[A-Za-z2-9]{8}" placeholder="8 ký tự" autocomplete="off"></label>
