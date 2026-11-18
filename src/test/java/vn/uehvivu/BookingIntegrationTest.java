@@ -112,6 +112,17 @@ class BookingIntegrationTest {
   }
 
   @Test
+  void guestLookupMatchesThePhoneWhicheverWayItIsWritten() {
+    var withCountryCode = service.createCart(new CartInput(List.of(new Selection(offer.id, day, 1, 1)), "Khách +84", "+84 901 234 567",
+        UUID.randomUUID().toString(), List.of(), "khach84@test.vn"), null);
+    assertEquals(withCountryCode.id, service.guestLookup(withCountryCode.reference, "0901234567", withCountryCode.guestAccessCode).id);
+    var local = service.createCart(new CartInput(List.of(new Selection(offer.id, day, 1, 1)), "Khách 0", "0901234567",
+        UUID.randomUUID().toString(), List.of(), "khach0@test.vn"), null);
+    assertEquals(local.id, service.guestLookup(local.reference, "+84901234567", local.guestAccessCode).id);
+    assertThrows(Problem.class, () -> service.guestLookup(local.reference, "0901234568", local.guestAccessCode));
+  }
+
+  @Test
   void guestCanBookLookupViewAndCancelWithoutAccount() throws Exception {
     var session = new org.springframework.mock.web.MockHttpSession();
     String requestKey = UUID.randomUUID().toString().replace("-", "").substring(0, 20);

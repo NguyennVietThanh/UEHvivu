@@ -356,7 +356,14 @@ public class BookingService {
     return b;
   }
 
-  private static String phoneDigits(String value){return Objects.toString(value,"").replaceAll("\\D","");}
+  /** The digits of a phone number, with Viet Nam's +84 / 84 / 0084 written as the leading 0, so "+84 901 234 567" matches "0901234567". */
+  static String phoneDigits(String value){
+    String d=Objects.toString(value,"").replaceAll("\\D","");
+    if(d.startsWith("0084"))d=d.substring(2);
+    if(d.startsWith("84")&&d.length()==11)return "0"+d.substring(2);
+    if(d.startsWith("840")&&d.length()==12)return d.substring(2);
+    return d;
+  }
 
   /**
    * The traveler list is the whole group: it must hold exactly as many adults, children and

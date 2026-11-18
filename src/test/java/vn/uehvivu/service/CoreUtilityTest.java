@@ -12,6 +12,15 @@ import vn.uehvivu.web.Display;
 
 class CoreUtilityTest {
   @Test
+  void vietnamesePhoneNumbersCompareTheSameWithOrWithoutTheCountryCode() {
+    for (String written : List.of("0901234567", "+84901234567", "+84 901 234 567", "84901234567", "0084901234567", "+84 (0) 901 234 567", "090.123.4567"))
+      assertEquals("0901234567", BookingService.phoneDigits(written), written);
+    assertEquals("0281234567", BookingService.phoneDigits("+84 28 1234 567"));
+    assertNotEquals("0901234567", BookingService.phoneDigits("0901234568"));
+    assertEquals("", BookingService.phoneDigits(null));
+  }
+
+  @Test
   void passwordRulesCoverLengthAndUtf8ByteLimit() {
     assertFalse(AccountService.validPassword(null));
     assertFalse(AccountService.validPassword("123456789"));
