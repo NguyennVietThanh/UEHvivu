@@ -33,6 +33,8 @@ logging:
 server:
   address: ${APP_BIND:127.0.0.1}
   port: ${PORT:8080}
+  # "native" behind Cloudflare Tunnel so links and redirects use the public https address (set in .env or the environment).
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:none}
   servlet:
     session:
       timeout: 30m
