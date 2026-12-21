@@ -1,4 +1,10 @@
-# Kết quả xác minh ngày 30 tháng 10 năm 2026
+# Kết quả xác minh
+
+## Lần chạy ngày 21 tháng 12 năm 2026
+
+88 kiểm thử trên H2: 0 failure, 0 error, 0 skipped. Nhóm kiểm thử SQL Server không chạy trong lần này; kết quả gần nhất của nhóm đó ở bên dưới.
+
+## Lần chạy ngày 30 tháng 10 năm 2026
 
 - Java 21, Spring Boot 3.5.16; Maven package BUILD SUCCESS.
 - 33 kiểm thử, 0 failure, 0 error, 0 skipped (29 nghiệp vụ/MVC/API, 1 migration, 3 PageNav).

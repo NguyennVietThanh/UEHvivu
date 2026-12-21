@@ -38,8 +38,8 @@ reserved bao gồm giữ chỗ và đơn xác nhận. Thanh toán thành công k
 
 ## Bảo mật
 
-Spring Security session, BCrypt, CSRF. Khách không truy cập đơn của người khác. API admin yêu cầu ADMIN. JSON DTO không chứa hash mật khẩu. Cấu hình secret qua biến môi trường. Callback thanh toán ngoài chưa triển khai; endpoint simulated-payments chỉ hoạt động khi bật rõ ràng app.demo-payments.
+Spring Security session, BCrypt, CSRF. Khách không truy cập đơn của người khác. API quản trị yêu cầu ADMIN; nhân viên (STAFF) chỉ xem đơn, khách hàng và trả lời chat, hỗ trợ. JSON DTO không chứa hash mật khẩu. Cấu hình secret qua biến môi trường. Callback thanh toán ngoài chưa triển khai; endpoint simulated-payments chỉ hoạt động khi bật rõ ràng app.demo-payments.
 
 ## Khác biệt với plan dài hạn
 
-Bản đầu gom danh mục vào Offer và tài nguyên vào Resource thay vì mỗi nhóm nhiều bảng riêng; đủ mô hình ngày/tồn và dễ kiểm chứng. Chưa tích hợp nhà cung cấp thật, SMS/email, voucher, nhiều loại hành khách. Bài blog/FAQ là nội dung tĩnh. Tham khảo file trạng thái triển khai để tránh hiểu bản demo là hệ thống production hoàn chỉnh.
+Bản đầu gom danh mục vào Offer và tài nguyên vào Resource thay vì mỗi nhóm nhiều bảng riêng; đủ mô hình ngày/tồn và dễ kiểm chứng. Chưa tích hợp nhà cung cấp thật, SMS và voucher. Xem [trạng thái triển khai](IMPLEMENTATION_STATUS.md) để biết phần đã có và chưa có.

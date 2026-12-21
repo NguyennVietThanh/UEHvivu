@@ -7,7 +7,7 @@ Base `/api/v1`. JSON; session cookie và CSRF cho các thao tác ghi. Lấy toke
 | GET | /offers?kind=COMBO&destination=dalat&page=0&size=12 | Công khai; size tối đa 50 |
 | GET | /offers/{id} | Công khai |
 | POST | /quotes | Công khai + CSRF; báo giá |
-| POST | /bookings | Khách; tạo/giữ chỗ, trả 201 và Location |
+| POST | /bookings | Công khai + CSRF; tạo/giữ chỗ, trả 201 và Location. Khách vãng lai bị giới hạn số lần (429) và cần Turnstile khi được cấu hình |
 | GET | /bookings | Đơn của khách |
 | GET | /bookings/{id} | Chủ đơn hoặc admin |
 | POST | /bookings/{id}/cancellations | Hủy toàn đơn |
