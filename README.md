@@ -1,6 +1,6 @@
 # UEHvivu: website đặt tour, xe, phòng và combo du lịch
 
-Ứng dụng web full-stack bằng Java 21, Spring Boot và SQL Server: từ tìm dịch vụ, báo giá, giữ chỗ, thanh toán (mô phỏng) đến trang quản trị.
+Dự án cá nhân, là ứng dụng web full-stack viết bằng Java 21, Spring Boot và SQL Server: từ tìm dịch vụ, báo giá, giữ chỗ, thanh toán (mô phỏng) đến trang quản trị.
 
 > *A travel booking web app built with Spring Boot and SQL Server, with concurrency-safe seat reservation.*
 
@@ -100,4 +100,7 @@ Danh sách đầy đủ: [Trạng thái triển khai](docs/IMPLEMENTATION_STATUS
 
 ## Tác giả
 
-Nguyễn Việt Thành · [GitHub](https://github.com/NguyennVietThanh)
+**Nguyễn Việt Thành**
+
+- Email: [thanhnguyen.04032004@gmail.com](mailto:thanhnguyen.04032004@gmail.com)
+- GitHub: [NguyennVietThanh](https://github.com/NguyennVietThanh)
